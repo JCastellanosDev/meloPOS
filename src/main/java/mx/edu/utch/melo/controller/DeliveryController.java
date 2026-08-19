@@ -1,5 +1,6 @@
 package mx.edu.utch.melo.controller;
 
+import javafx.beans.value.ChangeListener;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -12,6 +13,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 import org.kordamp.ikonli.javafx.FontIcon;
 import mx.edu.utch.melo.async.Async;
 import mx.edu.utch.melo.model.Cliente;
@@ -66,6 +68,13 @@ public class DeliveryController {
     /** Último resultado cargado de BD (ver cargarPedidos); el filtro de búsqueda opera sobre esta copia sin volver a consultar. */
     private List<DeliveryService.PedidoActivo> ultimosDatos = List.of();
 
+    /** Ventana enganchada por habilitarRecargarAlRegresarElFoco, y el listener puesto en ella --
+     * hay que desenganchar ambos al salir de esta pantalla (ver ese método), porque a diferencia
+     * de una ventana emergente, la ventana principal sigue viva después de navegar a otra
+     * pestaña -- sin desenganchar, cada visita a Domicilios apilaría un listener más para siempre. */
+    private Window ventanaEnganchada;
+    private ChangeListener<Boolean> listenerFocoPedidos;
+
     public DeliveryController(DeliveryService deliveryService, Navigator navigator, SesionActual sesion) {
         this.deliveryService = deliveryService;
         this.navigator = navigator;
@@ -86,23 +95,51 @@ public class DeliveryController {
      * foco, el estado de esa orden ya pudo cambiar (cobrada, con más artículos), así que se
      * recarga la lista. Mismo patrón que
      * PaymentPortalController.habilitarRecogerDescuentoAlRegresarElFoco.
+     *
+     * Bug real corregido: esta pantalla es una pestaña normal (llega por Navigator.navigateTo),
+     * NO una ventana emergente -- la ventana principal ya existe y ya está enfocada desde antes
+     * de que esta pantalla se cargue, así que su windowProperty() nunca vuelve a cambiar y el
+     * listener de foco nunca llegaba a engancharse (el panel solo se actualizaba si se recargaba
+     * la pantalla entera, ej. cambiando de pestaña y regresando). Ahora, si la ventana ya está
+     * asignada, engancha el listener de una vez en lugar de esperar un cambio que nunca va a
+     * llegar, y se desengancha cuando esta pantalla deja de ser la raíz de la escena (ver
+     * SceneManager.navigateTo) para no apilar un listener más en cada visita.
      */
     private void habilitarRecargarAlRegresarElFoco() {
         raiz.sceneProperty().addListener((obsScene, escenaAnterior, escenaNueva) -> {
             if (escenaNueva == null) {
+                desengancharRecargaAlFoco();
+                return;
+            }
+            Window ventanaYaAsignada = escenaNueva.getWindow();
+            if (ventanaYaAsignada != null) {
+                engancharRecargaAlFoco(ventanaYaAsignada);
                 return;
             }
             escenaNueva.windowProperty().addListener((obsWindow, ventanaAnterior, ventanaNueva) -> {
-                if (ventanaNueva == null) {
-                    return;
+                if (ventanaNueva != null) {
+                    engancharRecargaAlFoco(ventanaNueva);
                 }
-                ventanaNueva.focusedProperty().addListener((obsFoco, antes, tieneFoco) -> {
-                    if (tieneFoco) {
-                        cargarPedidos();
-                    }
-                });
             });
         });
+    }
+
+    private void engancharRecargaAlFoco(Window ventana) {
+        listenerFocoPedidos = (obsFoco, antes, tieneFoco) -> {
+            if (tieneFoco) {
+                cargarPedidos();
+            }
+        };
+        ventana.focusedProperty().addListener(listenerFocoPedidos);
+        ventanaEnganchada = ventana;
+    }
+
+    private void desengancharRecargaAlFoco() {
+        if (ventanaEnganchada != null && listenerFocoPedidos != null) {
+            ventanaEnganchada.focusedProperty().removeListener(listenerFocoPedidos);
+        }
+        ventanaEnganchada = null;
+        listenerFocoPedidos = null;
     }
 
     /** Refresco manual (ver DeliveryView.fxml) -- antes el botón no tenía fx:id ni onAction. */
