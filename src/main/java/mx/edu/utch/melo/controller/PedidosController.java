@@ -1,5 +1,6 @@
 package mx.edu.utch.melo.controller;
 
+import javafx.beans.value.ChangeListener;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -13,8 +14,11 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 import org.kordamp.ikonli.javafx.FontIcon;
 import mx.edu.utch.melo.async.Async;
+import mx.edu.utch.melo.dao.ClienteDAO;
+import mx.edu.utch.melo.dao.OrdenDAO;
 import mx.edu.utch.melo.dao.SucursalDAO;
 import mx.edu.utch.melo.geo.Ruta;
 import mx.edu.utch.melo.model.Cliente;
@@ -41,6 +45,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 
 public class PedidosController {
@@ -102,6 +107,12 @@ public class PedidosController {
     private TextField txtBuscarParaRecoger;
 
     @FXML
+    private TextField txtBuscarPedidoGeneral;
+
+    @FXML
+    private VBox contenedorResultadoBusqueda;
+
+    @FXML
     private SidebarController sidebarController;
 
     private final Navigator navigator;
@@ -109,6 +120,8 @@ public class PedidosController {
     private final SucursalDAO sucursalDAO;
     private final SesionActual sesion;
     private final DeliveryService deliveryService;
+    private final OrdenDAO ordenDAO;
+    private final ClienteDAO clienteDAO;
 
     /** Cliente encontrado al buscar por teléfono (ver onBuscarPorTelefono); null si es un cliente nuevo. */
     private Cliente clienteEncontrado;
@@ -120,13 +133,24 @@ public class PedidosController {
      * el filtro de búsqueda opera sobre esta copia sin volver a consultar (mismo patrón que DeliveryController). */
     private List<DeliveryService.PedidoActivo> ultimosDatosParaRecoger = List.of();
 
+    /** Ventana enganchada por habilitarRecargarAlRegresarElFoco, y el listener puesto en ella --
+     * hay que desenganchar ambos al salir de esta pantalla (ver comentario de ese método), porque
+     * a diferencia de una ventana emergente, la ventana principal sigue viva después de navegar a
+     * otra pestaña -- sin desenganchar, cada visita a Pedidos apilaría un listener más sobre la
+     * misma ventana para siempre. */
+    private Window ventanaEnganchada;
+    private ChangeListener<Boolean> listenerFocoParaRecoger;
+
     public PedidosController(Navigator navigator, ClienteService clienteService, SucursalDAO sucursalDAO,
-                              SesionActual sesion, DeliveryService deliveryService) {
+                              SesionActual sesion, DeliveryService deliveryService, OrdenDAO ordenDAO,
+                              ClienteDAO clienteDAO) {
         this.navigator = navigator;
         this.clienteService = clienteService;
         this.sucursalDAO = sucursalDAO;
         this.sesion = sesion;
         this.deliveryService = deliveryService;
+        this.ordenDAO = ordenDAO;
+        this.clienteDAO = clienteDAO;
     }
 
     @FXML
@@ -356,26 +380,176 @@ public class PedidosController {
     // VentaService.crearOrdenDomicilio). Antes ninguna pantalla las mostraba.
 
     /**
-     * Igual que DeliveryController.habilitarRecargarAlRegresarElFoco: "Agregar"/"Cobrar" abren una
-     * ventana emergente sobre la orden de una tarjeta, y al recuperar el foco esa orden ya pudo
-     * cambiar de estado, así que se recarga el panel.
+     * Bug real corregido: esta pantalla es una pestaña normal (llega por Navigator.navigateTo),
+     * NO una ventana emergente -- a diferencia de DeliveryController (de donde se copió este
+     * patrón originalmente) la ventana principal ya existe y ya está enfocada desde antes de que
+     * esta pantalla se cargue, así que su windowProperty() nunca vuelve a cambiar y el listener
+     * de foco nunca llegaba a engancharse (el panel solo se actualizaba si se recargaba la pantalla
+     * entera, ej. cambiando de pestaña y regresando). Ahora, si la ventana ya está asignada,
+     * engancha el listener de una vez en lugar de esperar un cambio que nunca va a llegar.
+     *
+     * También desengancha el listener cuando esta pantalla deja de ser la raíz de la escena (ver
+     * SceneManager.navigateTo, que reemplaza la raíz sin destruir la ventana) -- la ventana
+     * principal sigue viva para siempre, así que sin este desenganche cada visita a Pedidos dejaría
+     * un listener más apilado, cada uno recargando un panel que ya ni se ve.
      */
     private void habilitarRecargarAlRegresarElFoco() {
         raiz.sceneProperty().addListener((obsScene, escenaAnterior, escenaNueva) -> {
             if (escenaNueva == null) {
+                desengancharRecargaAlFoco();
+                return;
+            }
+            Window ventanaYaAsignada = escenaNueva.getWindow();
+            if (ventanaYaAsignada != null) {
+                engancharRecargaAlFoco(ventanaYaAsignada);
                 return;
             }
             escenaNueva.windowProperty().addListener((obsWindow, ventanaAnterior, ventanaNueva) -> {
-                if (ventanaNueva == null) {
-                    return;
+                if (ventanaNueva != null) {
+                    engancharRecargaAlFoco(ventanaNueva);
                 }
-                ventanaNueva.focusedProperty().addListener((obsFoco, antes, tieneFoco) -> {
-                    if (tieneFoco) {
-                        cargarPedidosParaRecoger();
-                    }
-                });
             });
         });
+    }
+
+    private void engancharRecargaAlFoco(Window ventana) {
+        listenerFocoParaRecoger = (obsFoco, antes, tieneFoco) -> {
+            if (tieneFoco) {
+                cargarPedidosParaRecoger();
+            }
+        };
+        ventana.focusedProperty().addListener(listenerFocoParaRecoger);
+        ventanaEnganchada = ventana;
+    }
+
+    private void desengancharRecargaAlFoco() {
+        if (ventanaEnganchada != null && listenerFocoParaRecoger != null) {
+            ventanaEnganchada.focusedProperty().removeListener(listenerFocoParaRecoger);
+        }
+        ventanaEnganchada = null;
+        listenerFocoParaRecoger = null;
+    }
+
+    // ===== Buscador general de pedidos (cualquier estatus, ver OrdenDAO.obtenerPorId) =====
+    //
+    // A diferencia del filtro de "Pedidos Para Recoger" (que solo busca dentro de las órdenes
+    // PARA_RECOGER ya activas), este busca CUALQUIER orden por número -- de cualquier canal
+    // (Comedor/Domicilio/Para Recoger) y cualquier estatus (incluyendo ya pagada o cancelada),
+    // para poder consultarla aunque ya no aparezca en ninguna lista de "activos".
+
+    @FXML
+    void onBuscarPedidoGeneral() {
+        Integer numero = parsearNumeroPedido(txtBuscarPedidoGeneral.getText());
+        if (numero == null) {
+            mostrarResultadoBusqueda(EstadoVacioFactory.crear("mdi2m-magnify", "Captura un número de pedido válido.", 250));
+            return;
+        }
+        int numeroFinal = numero;
+        Async.ejecutar(
+                () -> buscarPedidoPorNumero(numeroFinal),
+                resultado -> resultado.ifPresentOrElse(
+                        this::mostrarResultadoEncontrado,
+                        () -> mostrarResultadoBusqueda(EstadoVacioFactory.crear(
+                                "mdi2f-file-search-outline", "No se encontró ningún pedido #" + numeroFinal + ".", 250))
+                ),
+                error -> mostrarResultadoBusqueda(EstadoVacioFactory.crear(
+                        "mdi2f-file-search-outline", "No se pudo buscar el pedido. Revisa la conexión con la base de datos.", 250))
+        );
+    }
+
+    private Integer parsearNumeroPedido(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(texto.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** Se ejecuta en un hilo aparte (ver Async): la orden puede ser de cualquier canal/estatus, resuelve su cliente si tiene uno. */
+    private Optional<ResultadoBusquedaPedido> buscarPedidoPorNumero(int numero) {
+        return ordenDAO.obtenerPorId(numero).map(orden -> {
+            Cliente cliente = orden.getClienteId() == null ? null : clienteDAO.obtenerPorId(orden.getClienteId()).orElse(null);
+            return new ResultadoBusquedaPedido(orden, cliente);
+        });
+    }
+
+    /** Estatus en los que la orden todavía es cobrable/editable -- PAGADA/CANCELADA/ENTREGADA son terminales para todo canal. */
+    private static final Set<EstadoOrden> ESTATUS_ACCIONABLE = Set.of(
+            EstadoOrden.PENDIENTE, EstadoOrden.EN_PREPARACION, EstadoOrden.LISTA);
+
+    private void mostrarResultadoEncontrado(ResultadoBusquedaPedido resultado) {
+        Orden orden = resultado.orden();
+        Cliente cliente = resultado.cliente();
+        boolean accionable = ESTATUS_ACCIONABLE.contains(orden.getEstado());
+        // "Agregar" reabre MenuPedido en modo edición, pensado específicamente para el flujo de
+        // domicilio/para recoger (muestra cliente, envío...) -- no tiene sentido para una orden de
+        // Comedor, que nunca pasa por esa pantalla.
+        boolean puedeAgregar = accionable
+                && (orden.getTipoOrden() == TipoOrden.DOMICILIO || orden.getTipoOrden() == TipoOrden.PARA_RECOGER);
+
+        Label lblCliente = new Label(cliente == null ? "Sin cliente" : cliente.getNombre());
+        lblCliente.getStyleClass().add("text-body-strong");
+        lblCliente.setWrapText(true);
+        HBox.setHgrow(lblCliente, Priority.ALWAYS);
+
+        Label lblEstado = new Label(descripcionEstado(orden.getEstado()));
+        lblEstado.getStyleClass().addAll(claseBadgeEstado(orden.getEstado()).split(" "));
+
+        HBox encabezado = new HBox(6, lblCliente, lblEstado);
+        encabezado.setAlignment(Pos.CENTER_LEFT);
+
+        Label lblFolio = new Label("Pedido #" + orden.getId() + " · " + descripcionCanal(orden.getTipoOrden()));
+        lblFolio.getStyleClass().add("text-muted");
+
+        Label lblTotal = new Label(Dinero.formatear(orden.getTotal()));
+        lblTotal.getStyleClass().add("text-price");
+
+        VBox tarjeta = new VBox(8, encabezado, lblFolio, lblTotal);
+        tarjeta.getStyleClass().add("order-card");
+        tarjeta.setMaxWidth(Double.MAX_VALUE);
+
+        if (puedeAgregar || accionable) {
+            HBox filaBotones = new HBox(8);
+            filaBotones.setAlignment(Pos.CENTER_LEFT);
+            if (puedeAgregar) {
+                Button btnAgregar = new Button("Agregar", new FontIcon("mdi2p-plus-circle-outline"));
+                btnAgregar.getStyleClass().add("btn-card-action");
+                btnAgregar.setMaxWidth(Double.MAX_VALUE);
+                HBox.setHgrow(btnAgregar, Priority.ALWAYS);
+                btnAgregar.setOnAction(evento -> onAgregarArticulosParaRecoger(orden));
+                filaBotones.getChildren().add(btnAgregar);
+            }
+            if (accionable) {
+                Button btnCobrar = new Button("Cobrar", new FontIcon("mdi2c-cash"));
+                btnCobrar.getStyleClass().add("btn-card-action-accent");
+                btnCobrar.setMaxWidth(Double.MAX_VALUE);
+                HBox.setHgrow(btnCobrar, Priority.ALWAYS);
+                btnCobrar.setOnAction(evento -> onCobrarParaRecoger(orden));
+                filaBotones.getChildren().add(btnCobrar);
+            }
+            tarjeta.getChildren().add(filaBotones);
+        }
+
+        mostrarResultadoBusqueda(tarjeta);
+    }
+
+    private String descripcionCanal(TipoOrden tipo) {
+        return switch (tipo) {
+            case COMEDOR -> "Comedor";
+            case PARA_LLEVAR -> "Para Llevar";
+            case PARA_RECOGER -> "Para Recoger";
+            case DOMICILIO -> "Domicilio";
+        };
+    }
+
+    private void mostrarResultadoBusqueda(javafx.scene.Node contenido) {
+        contenedorResultadoBusqueda.getChildren().setAll(contenido);
+    }
+
+    private record ResultadoBusquedaPedido(Orden orden, Cliente cliente) {
     }
 
     private void cargarPedidosParaRecoger() {

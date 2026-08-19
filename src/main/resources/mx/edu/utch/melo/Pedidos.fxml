@@ -125,6 +125,22 @@
                            styleClass="text-muted" wrapText="true" maxWidth="260"/>
                 </VBox>
 
+                <!-- Buscador general: encuentra CUALQUIER pedido por número, sin importar su
+                     estatus (pendiente, entregado, pagado o cancelado): a diferencia del buscador
+                     de abajo, que solo filtra dentro de los pedidos para recoger ya activos. -->
+                <VBox styleClass="card" spacing="10">
+                    <Label styleClass="text-title-sm" text="Buscar Pedido"/>
+                    <Label styleClass="text-muted-sm" text="Por número, sin importar su estatus." wrapText="true"/>
+                    <HBox spacing="8">
+                        <TextField fx:id="txtBuscarPedidoGeneral" promptText="Ej. 42" styleClass="search-field"
+                                   HBox.hgrow="ALWAYS" onAction="#onBuscarPedidoGeneral"/>
+                        <Button styleClass="icon-button" onAction="#onBuscarPedidoGeneral">
+                            <graphic><FontIcon iconLiteral="mdi2m-magnify" iconSize="16" /></graphic>
+                        </Button>
+                    </HBox>
+                    <VBox fx:id="contenedorResultadoBusqueda"/>
+                </VBox>
+
                 <!-- Pedidos Para Recoger activos: órdenes que esta misma pantalla crea sin ruta
                      calculada (ver VentaService.crearOrdenDomicilio: sin distancia, la orden nace
                      PARA_RECOGER en vez de DOMICILIO). Antes ninguna pantalla las mostraba; mismo
