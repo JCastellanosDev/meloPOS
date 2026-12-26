@@ -10,6 +10,8 @@ CLAUDE.md
 .claude
 # Fotos de producto subidas desde Ajustes (ver AlmacenImagenesProducto) -- datos locales, no código
 /imagenes-productos/
+# Órdenes encoladas offline cuando MySQL no responde (ver offline.OfflineOrdenQueue) -- datos locales, no código
+/ordenes-pendientes/
 
 ### IntelliJ IDEA ###
 .idea/modules.xml

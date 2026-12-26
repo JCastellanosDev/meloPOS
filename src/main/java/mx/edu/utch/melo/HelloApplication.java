@@ -1,6 +1,7 @@
 package mx.edu.utch.melo;
 
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import mx.edu.utch.melo.app.AppContext;
@@ -40,12 +41,17 @@ import mx.edu.utch.melo.geo.Geocodificador;
 import mx.edu.utch.melo.geo.MapboxGeocodificador;
 import mx.edu.utch.melo.geo.MapboxServicioRutas;
 import mx.edu.utch.melo.geo.ServicioRutas;
-import mx.edu.utch.melo.model.Usuario;
 import mx.edu.utch.melo.nav.Navigator;
 import mx.edu.utch.melo.nav.Pantalla;
 import mx.edu.utch.melo.nav.SceneManager;
-import mx.edu.utch.melo.service.UsuarioService;
+import mx.edu.utch.melo.offline.OrdenSincronizadorService;
+import mx.edu.utch.melo.security.AccesoDenegadoException;
 import mx.edu.utch.melo.sesion.SesionActual;
+import mx.edu.utch.melo.view.Dialogos;
+import mx.edu.utch.melo.view.Tipografia;
+
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Composition root: aquí, y solo aquí, se construyen la conexión a base de
@@ -53,12 +59,12 @@ import mx.edu.utch.melo.sesion.SesionActual;
  */
 public class HelloApplication extends Application {
 
-    /** No hay pantalla de login por PIN todavía (ver SesionActual) -- se arranca con el usuario semilla de db/schema.sql. */
-    private static final int SUCURSAL_SEMILLA_ID = 1;
-    private static final String PIN_SEMILLA = "0000";
+    private static final Logger LOG = Logger.getLogger(HelloApplication.class.getName());
 
     @Override
     public void start(Stage stage) {
+        Tipografia.cargar();
+        Thread.setDefaultUncaughtExceptionHandler(HelloApplication::avisarErrorNoManejado);
         stage.setTitle("melo - Terminal de Ventas");
 
 
@@ -66,11 +72,30 @@ public class HelloApplication extends Application {
         stage.setResizable(false);
 
         SceneManager sceneManager = new SceneManager(stage);
-        sceneManager.setContexto(construirContexto(sceneManager));
+        AppContext contexto = construirContexto(sceneManager);
+        sceneManager.setContexto(contexto);
 
-        sceneManager.navigateTo(Pantalla.DASHBOARD);
+        // Modo Offline: reintenta cada 30s las órdenes que quedaron encoladas localmente porque
+        // MySQL no respondió al crearlas (ver VentaService.persistir, offline.OfflineOrdenQueue).
+        new OrdenSincronizadorService(contexto.getOrdenesPendientes(), contexto.getVentaService()).start();
+
+        sceneManager.navigateTo(Pantalla.LOGIN);
         stage.setMaximized(true);
         stage.show();
+    }
+
+    /** Último recurso: el empleado debe ver qué pasó, no un botón que no responde. */
+    private static void avisarErrorNoManejado(Thread hilo, Throwable error) {
+        LOG.log(Level.SEVERE, "Error no manejado en " + hilo.getName(), error);
+        Throwable causa = error;
+        while (causa.getCause() != null && !(causa instanceof AccesoDenegadoException)) {
+            causa = causa.getCause();
+        }
+        boolean sinPermiso = causa instanceof AccesoDenegadoException;
+        Platform.runLater(() -> Dialogos.aviso(
+                sinPermiso ? "Sin permiso" : "Algo salió mal",
+                sinPermiso ? "Tu rol no tiene acceso a esta función. Pide ayuda a un administrador."
+                        : "La operación no se completó. Intenta de nuevo; si sigue fallando, reinicia melo."));
     }
 
     private AppContext construirContexto(Navigator navigator) {
@@ -93,13 +118,6 @@ public class HelloApplication extends Application {
         DescuentoDAO descuentoDAO = new DescuentoDAOImpl(conexionDB);
 
         SesionActual sesion = new SesionActual();
-
-        Usuario usuarioSemilla = new UsuarioService(usuarioDAO, controlIntentosPinDAO)
-                .autenticarPorPin(SUCURSAL_SEMILLA_ID, PIN_SEMILLA)
-                .orElseThrow(() -> new IllegalStateException(
-                        "No se encontró el usuario semilla (sucursal " + SUCURSAL_SEMILLA_ID + ", PIN "
-                                + PIN_SEMILLA + "). ¿Se aplicó src/main/resources/db/schema.sql en esta base?"));
-        sesion.iniciarSesion(usuarioSemilla);
 
         String mapboxToken = Configuracion.obtener("mapbox.token", "");
         Geocodificador geocodificador = new MapboxGeocodificador(mapboxToken);
