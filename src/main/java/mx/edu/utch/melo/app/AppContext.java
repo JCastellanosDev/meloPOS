@@ -19,6 +19,7 @@ import mx.edu.utch.melo.db.ConexionDB;
 import mx.edu.utch.melo.geo.Geocodificador;
 import mx.edu.utch.melo.geo.ServicioRutas;
 import mx.edu.utch.melo.nav.Navigator;
+import mx.edu.utch.melo.offline.OfflineOrdenQueue;
 import mx.edu.utch.melo.service.CategoriaService;
 import mx.edu.utch.melo.service.ClienteService;
 import mx.edu.utch.melo.service.DashboardService;
@@ -29,6 +30,7 @@ import mx.edu.utch.melo.service.ProductoService;
 import mx.edu.utch.melo.service.SucursalService;
 import mx.edu.utch.melo.service.TurnoService;
 import mx.edu.utch.melo.service.UsuarioService;
+import mx.edu.utch.melo.service.VCardExportService;
 import mx.edu.utch.melo.service.VentaService;
 import mx.edu.utch.melo.sesion.SesionActual;
 
@@ -83,6 +85,8 @@ public class AppContext {
     private final DashboardService dashboardService;
     private final DeliveryService deliveryService;
     private final DescuentoService descuentoService;
+    private final VCardExportService vcardExportService;
+    private final OfflineOrdenQueue ordenesPendientes;
 
     public AppContext(Navigator navigator, SesionActual sesion, Geocodificador geocodificador,
                        UsuarioDAO usuarioDAO, SucursalDAO sucursalDAO, CategoriaDAO categoriaDAO,
@@ -113,7 +117,8 @@ public class AppContext {
         this.categoriaService = new CategoriaService(categoriaDAO);
         this.productoService = new ProductoService(productoDAO);
         this.usuarioService = new UsuarioService(usuarioDAO, controlIntentosPinDAO);
-        this.ventaService = new VentaService(ordenDAO, detalleOrdenDAO, productoDAO, pagoDAO, conexionDB);
+        this.ordenesPendientes = new OfflineOrdenQueue();
+        this.ventaService = new VentaService(ordenDAO, detalleOrdenDAO, productoDAO, pagoDAO, conexionDB, ordenesPendientes);
         this.pagoService = new PagoService(ordenDAO, detalleOrdenDAO, productoDAO, pagoDAO, usuarioDAO, turnoDAO,
                 sucursalDAO, descuentoDAO, conexionDB);
         this.clienteService = new ClienteService(clienteDAO, sucursalDAO, geocodificador, servicioRutas);
@@ -121,6 +126,7 @@ public class AppContext {
         this.dashboardService = new DashboardService(dashboardDAO, productoDAO, ordenDAO, this.turnoService);
         this.deliveryService = new DeliveryService(ordenDAO, clienteDAO);
         this.descuentoService = new DescuentoService(descuentoDAO);
+        this.vcardExportService = new VCardExportService();
     }
 
     public Navigator getNavigator() {
@@ -237,5 +243,16 @@ public class AppContext {
 
     public DescuentoService getDescuentoService() {
         return descuentoService;
+    }
+
+    public VCardExportService getVCardExportService() {
+        return vcardExportService;
+    }
+
+    /** Ver Modo Offline: la misma cola que usa {@link VentaService} internamente -- HelloApplication
+     * la reutiliza para arrancar {@code OrdenSincronizadorService} sobre exactamente estos mismos
+     * archivos pendientes, no una copia aparte. */
+    public OfflineOrdenQueue getOrdenesPendientes() {
+        return ordenesPendientes;
     }
 }

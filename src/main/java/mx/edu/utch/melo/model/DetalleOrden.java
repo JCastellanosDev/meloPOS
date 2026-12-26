@@ -5,8 +5,8 @@ import java.math.BigDecimal;
 
 public class DetalleOrden {
 
-    private int id;
-    private int ordenId;
+    private String id;
+    private String ordenId;
     private int productoId;
     private int cantidad;
     private BigDecimal precioUnitario;
@@ -15,7 +15,7 @@ public class DetalleOrden {
     public DetalleOrden() {
     }
 
-    public DetalleOrden(int id, int ordenId, int productoId, int cantidad, BigDecimal precioUnitario, String nota) {
+    public DetalleOrden(String id, String ordenId, int productoId, int cantidad, BigDecimal precioUnitario, String nota) {
         this.id = id;
         this.ordenId = ordenId;
         this.productoId = productoId;
@@ -24,19 +24,19 @@ public class DetalleOrden {
         this.nota = nota;
     }
 
-    public int getId() {
+    public String getId() {
         return id;
     }
 
-    public void setId(int id) {
+    public void setId(String id) {
         this.id = id;
     }
 
-    public int getOrdenId() {
+    public String getOrdenId() {
         return ordenId;
     }
 
-    public void setOrdenId(int ordenId) {
+    public void setOrdenId(String ordenId) {
         this.ordenId = ordenId;
     }
 

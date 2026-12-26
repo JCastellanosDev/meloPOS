@@ -7,6 +7,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
@@ -32,8 +33,11 @@ import mx.edu.utch.melo.service.ClienteService;
 import mx.edu.utch.melo.service.ClienteService.ClienteDuplicadoException;
 import mx.edu.utch.melo.service.ClienteService.SucursalSinCoordenadasException;
 import mx.edu.utch.melo.service.DeliveryService;
+import mx.edu.utch.melo.service.VentaService;
 import mx.edu.utch.melo.sesion.SesionActual;
+import mx.edu.utch.melo.view.Dialogos;
 import mx.edu.utch.melo.util.Dinero;
+import mx.edu.utch.melo.util.Folio;
 import mx.edu.utch.melo.validation.ClienteValidator;
 import mx.edu.utch.melo.view.EstadoVacioFactory;
 
@@ -49,6 +53,8 @@ import java.util.Set;
 
 
 public class PedidosController {
+
+    private static final int LARGO_UUID = 36;
 
     private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(PedidosController.class.getName());
 
@@ -119,6 +125,7 @@ public class PedidosController {
     private final ClienteService clienteService;
     private final SucursalDAO sucursalDAO;
     private final SesionActual sesion;
+    private final VentaService ventaService;
     private final DeliveryService deliveryService;
     private final OrdenDAO ordenDAO;
     private final ClienteDAO clienteDAO;
@@ -143,7 +150,9 @@ public class PedidosController {
 
     public PedidosController(Navigator navigator, ClienteService clienteService, SucursalDAO sucursalDAO,
                               SesionActual sesion, DeliveryService deliveryService, OrdenDAO ordenDAO,
-                              ClienteDAO clienteDAO) {
+                              ClienteDAO clienteDAO,
+                              VentaService ventaService) {
+        this.ventaService = ventaService;
         this.navigator = navigator;
         this.clienteService = clienteService;
         this.sucursalDAO = sucursalDAO;
@@ -439,41 +448,47 @@ public class PedidosController {
 
     @FXML
     void onBuscarPedidoGeneral() {
-        Integer numero = parsearNumeroPedido(txtBuscarPedidoGeneral.getText());
-        if (numero == null) {
-            mostrarResultadoBusqueda(EstadoVacioFactory.crear("mdi2m-magnify", "Captura un número de pedido válido.", 250));
+        String id = parsearIdPedido(txtBuscarPedidoGeneral.getText());
+        if (id == null) {
+            mostrarResultadoBusqueda(EstadoVacioFactory.crear("mdi2m-magnify", "Captura el folio del pedido a buscar.", 250));
             return;
         }
-        int numeroFinal = numero;
         Async.ejecutar(
-                () -> buscarPedidoPorNumero(numeroFinal),
+                () -> buscarPedidoPorNumero(id),
                 resultado -> resultado.ifPresentOrElse(
                         this::mostrarResultadoEncontrado,
                         () -> mostrarResultadoBusqueda(EstadoVacioFactory.crear(
-                                "mdi2f-file-search-outline", "No se encontró ningún pedido #" + numeroFinal + ".", 250))
+                                "mdi2f-file-search-outline", "No se encontró ningún pedido #" + id + ".", 250))
                 ),
                 error -> mostrarResultadoBusqueda(EstadoVacioFactory.crear(
                         "mdi2f-file-search-outline", "No se pudo buscar el pedido. Revisa la conexión con la base de datos.", 250))
         );
     }
 
-    private Integer parsearNumeroPedido(String texto) {
+    private String parsearIdPedido(String texto) {
         if (texto == null || texto.isBlank()) {
             return null;
         }
-        try {
-            return Integer.parseInt(texto.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return texto.trim();
     }
 
     /** Se ejecuta en un hilo aparte (ver Async): la orden puede ser de cualquier canal/estatus, resuelve su cliente si tiene uno. */
-    private Optional<ResultadoBusquedaPedido> buscarPedidoPorNumero(int numero) {
-        return ordenDAO.obtenerPorId(numero).map(orden -> {
+    private Optional<ResultadoBusquedaPedido> buscarPedidoPorNumero(String id) {
+        return ordenPorFolioOId(id).map(orden -> {
             Cliente cliente = orden.getClienteId() == null ? null : clienteDAO.obtenerPorId(orden.getClienteId()).orElse(null);
             return new ResultadoBusquedaPedido(orden, cliente);
         });
+    }
+
+    /** Un id completo se busca exacto; lo demás es el folio impreso, y si se repite gana el más reciente. */
+    private Optional<Orden> ordenPorFolioOId(String texto) {
+        if (texto.length() >= LARGO_UUID) {
+            return ordenDAO.obtenerPorId(texto);
+        }
+        if (!texto.matches("[0-9a-fA-F-]+")) {
+            return Optional.empty();
+        }
+        return ordenDAO.buscarPorFolio(texto).stream().findFirst();
     }
 
     /** Estatus en los que la orden todavía es cobrable/editable -- PAGADA/CANCELADA/ENTREGADA son terminales para todo canal. */
@@ -493,15 +508,17 @@ public class PedidosController {
         Label lblCliente = new Label(cliente == null ? "Sin cliente" : cliente.getNombre());
         lblCliente.getStyleClass().add("text-body-strong");
         lblCliente.setWrapText(true);
+        lblCliente.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(lblCliente, Priority.ALWAYS);
 
         Label lblEstado = new Label(descripcionEstado(orden.getEstado()));
         lblEstado.getStyleClass().addAll(claseBadgeEstado(orden.getEstado()).split(" "));
+        lblEstado.setMinWidth(Label.USE_PREF_SIZE);
 
         HBox encabezado = new HBox(6, lblCliente, lblEstado);
         encabezado.setAlignment(Pos.CENTER_LEFT);
 
-        Label lblFolio = new Label("Pedido #" + orden.getId() + " · " + descripcionCanal(orden.getTipoOrden()));
+        Label lblFolio = new Label("Pedido #" + Folio.corto(orden.getId()) + " · " + descripcionCanal(orden.getTipoOrden()));
         lblFolio.getStyleClass().add("text-muted");
 
         Label lblTotal = new Label(Dinero.formatear(orden.getTotal()));
@@ -523,6 +540,7 @@ public class PedidosController {
                 filaBotones.getChildren().add(btnAgregar);
             }
             if (accionable) {
+                filaBotones.getChildren().add(construirBotonCancelar(orden));
                 Button btnCobrar = new Button("Cobrar", new FontIcon("mdi2c-cash"));
                 btnCobrar.getStyleClass().add("btn-card-action-accent");
                 btnCobrar.setMaxWidth(Double.MAX_VALUE);
@@ -579,7 +597,7 @@ public class PedidosController {
         List<DeliveryService.PedidoActivo> visibles = (filtro == null || filtro.isBlank())
                 ? ultimosDatosParaRecoger
                 : ultimosDatosParaRecoger.stream()
-                        .filter(dato -> String.valueOf(dato.orden().getId()).contains(filtro.trim()))
+                        .filter(dato -> String.valueOf(dato.orden().getId()).contains(filtro.trim().toLowerCase()))
                         .toList();
 
         if (visibles.isEmpty()) {
@@ -612,15 +630,17 @@ public class PedidosController {
         Label lblCliente = new Label(cliente == null ? "Sin registrar" : cliente.getNombre());
         lblCliente.getStyleClass().add("text-body-strong");
         lblCliente.setWrapText(true);
+        lblCliente.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(lblCliente, Priority.ALWAYS);
 
         Label lblEstado = new Label(descripcionEstado(orden.getEstado()));
         lblEstado.getStyleClass().addAll(claseBadgeEstado(orden.getEstado()).split(" "));
+        lblEstado.setMinWidth(Label.USE_PREF_SIZE);
 
         HBox encabezado = new HBox(6, lblCliente, lblEstado);
         encabezado.setAlignment(Pos.CENTER_LEFT);
 
-        Label lblFolio = new Label("Pedido #" + orden.getId());
+        Label lblFolio = new Label("Pedido #" + Folio.corto(orden.getId()));
         lblFolio.getStyleClass().add("text-muted");
 
         FontIcon iconoDireccion = new FontIcon("mdi2m-map-marker-outline");
@@ -646,7 +666,7 @@ public class PedidosController {
         HBox.setHgrow(btnCobrar, Priority.ALWAYS);
         btnCobrar.setOnAction(evento -> onCobrarParaRecoger(orden));
 
-        HBox filaBotones = new HBox(8, btnAgregar, btnCobrar);
+        HBox filaBotones = new HBox(8, construirBotonCancelar(orden), btnAgregar, btnCobrar);
         filaBotones.setAlignment(Pos.CENTER_LEFT);
 
         VBox tarjeta = new VBox(8, encabezado, lblFolio, filaDireccion, lblTotal, filaBotones);
@@ -654,6 +674,32 @@ public class PedidosController {
         tarjeta.setMaxWidth(Double.MAX_VALUE);
         VBox.setMargin(tarjeta, new Insets(0));
         return tarjeta;
+    }
+
+    private Button construirBotonCancelar(Orden orden) {
+        Button btnCancelar = new Button(null, new FontIcon("mdi2c-close-circle-outline"));
+        btnCancelar.getStyleClass().add("btn-icon-danger-sm");
+        btnCancelar.setTooltip(new Tooltip("Cancelar pedido"));
+        btnCancelar.setOnAction(evento -> onCancelarPedido(orden));
+        return btnCancelar;
+    }
+
+    private void onCancelarPedido(Orden orden) {
+        String folio = Folio.corto(orden.getId());
+        if (!Dialogos.confirmar("Cancelar pedido #" + folio, "Los artículos regresan al inventario.", "Cancelar pedido")) {
+            return;
+        }
+        Async.ejecutar(
+                () -> ventaService.cancelarOrden(sesion.getUsuarioActivo().getRol(), orden.getId()),
+                cancelada -> {
+                    contenedorResultadoBusqueda.getChildren().clear();
+                    cargarPedidosParaRecoger();
+                },
+                error -> {
+                    Dialogos.aviso("No se pudo cancelar", "El pedido #" + folio + " ya no se puede cancelar.");
+                    cargarPedidosParaRecoger();
+                }
+        );
     }
 
     /** Reabre MenuPedido en modo edición sobre esta orden (ver SesionActual.setOrdenAEditar, VentaService.agregarArticulos). */

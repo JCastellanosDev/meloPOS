@@ -14,7 +14,10 @@
         <fx:include fx:id="sidebar" source="Sidebar.fxml"/>
     </left>
 
-    <!-- ===== BARRA SUPERIOR ===== -->
+    <!-- ===== CONTENIDO: topbar + centro, a la derecha del sidebar (el sidebar llega de arriba a abajo) ===== -->
+    <center>
+        <BorderPane>
+<!-- ===== BARRA SUPERIOR ===== -->
     <top>
         <HBox prefHeight="64" alignment="CENTER_LEFT" styleClass="topbar">
             <Label text="Personal" styleClass="topbar-title"/>
@@ -26,14 +29,16 @@
     <!-- ===== CENTRO ===== -->
     <center>
         <ScrollPane fitToWidth="true" styleClass="kds-scroll">
-            <VBox styleClass="pad-32 gap-16" alignment="TOP_CENTER">
-                <VBox prefWidth="700" styleClass="gap-12">
+            <VBox styleClass="pad-32, gap-16" alignment="TOP_CENTER">
+                <VBox prefWidth="700" maxWidth="900" styleClass="gap-12">
                     <Label text="Personal de esta sucursal" styleClass="text-subtitle"/>
                     <!-- Contenedor dinámico: se llena en tiempo de ejecución (ver PersonalController) -->
                     <VBox fx:id="listaPersonal" spacing="10"/>
                 </VBox>
             </VBox>
         </ScrollPane>
+    </center>
+        </BorderPane>
     </center>
 
 </BorderPane>

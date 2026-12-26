@@ -15,4 +15,8 @@ public interface Navigator {
      * como un monitor/terminal aparte). La ventana principal sigue intacta.
      */
     void abrirVentana(Pantalla pantalla, String titulo);
+
+    /** Cierra toda ventana que no sea la principal (cobro, cocina...), p. ej. al cerrar sesión. */
+    default void cerrarVentanasSecundarias() {
+    }
 }

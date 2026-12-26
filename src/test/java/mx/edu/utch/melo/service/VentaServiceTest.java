@@ -70,6 +70,15 @@ class VentaServiceTest {
     }
 
     @Test
+    void mostradorRechazaCanalesQueSeCobranAlEntregar() {
+        VentaService service = new VentaService(new OrdenDAOFalso(), new DetalleOrdenDAOFalso(), null, null,
+                TRANSACCIONADOR_FALSO);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.crearOrdenMostrador(mx.edu.utch.melo.model.TipoOrden.DOMICILIO, 1, List.of(), true));
+    }
+
+    @Test
     void crearOrdenComedorSinIvaNoAgregaImpuesto() {
         OrdenDAOFalso ordenDAO = new OrdenDAOFalso();
         ProductoDAOFalso productoDAO = new ProductoDAOFalso();
@@ -145,15 +154,6 @@ class VentaServiceTest {
     }
 
     @Test
-    void siguienteNumeroOrdenDelegaAlDao() {
-        OrdenDAOFalso ordenDAO = new OrdenDAOFalso();
-        ordenDAO.siguienteNumero = 42;
-        VentaService service = new VentaService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(), new PagoDAOFalso(), TRANSACCIONADOR_FALSO);
-
-        assertEquals(42, service.siguienteNumeroOrden(1));
-    }
-
-    @Test
     void siFallaLaInsercionDeUnDetalleLaExcepcionSePropaga() {
         OrdenDAOFalso ordenDAO = new OrdenDAOFalso();
         DetalleOrdenDAOFalso detalleDAO = new DetalleOrdenDAOFalso();
@@ -221,7 +221,7 @@ class VentaServiceTest {
         productoDAO.stockDisponible.put(2, 10);
         VentaService service = new VentaService(ordenDAO, detalleDAO, productoDAO, new PagoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        Orden actualizada = service.agregarArticulos(1,
+        Orden actualizada = service.agregarArticulos("1",
                 List.of(new ItemOrden(2, "Agua de Jamaica", new BigDecimal("30.00"), 1)), true);
 
         // subtotal = 100 (ya existía) + 30 (nuevo) = 130; iva = 130*0.16 = 20.80; total = 130+20.80+50 (envío) = 200.80
@@ -241,7 +241,7 @@ class VentaServiceTest {
         productoDAO.stockDisponible.put(2, 10);
         VentaService service = new VentaService(ordenDAO, new DetalleOrdenDAOFalso(), productoDAO, new PagoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        Orden actualizada = service.agregarArticulos(1,
+        Orden actualizada = service.agregarArticulos("1",
                 List.of(new ItemOrden(2, "Agua de Jamaica", new BigDecimal("30.00"), 1)), true);
 
         assertEquals(0, new BigDecimal("50.00").compareTo(actualizada.getCostoEnvio()));
@@ -257,7 +257,7 @@ class VentaServiceTest {
         ordenDAO.ultimoCreado = ordenDomicilioExistente();
         VentaService service = new VentaService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(), new PagoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        assertThrows(IllegalArgumentException.class, () -> service.agregarArticulos(1, List.of(), true));
+        assertThrows(IllegalArgumentException.class, () -> service.agregarArticulos("1", List.of(), true));
     }
 
     @Test
@@ -346,7 +346,7 @@ class VentaServiceTest {
         productoDAO.stockDisponible.put(2, 5);
         VentaService service = new VentaService(ordenDAO, detalleDAO, productoDAO, new PagoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        service.agregarArticulos(1, List.of(new ItemOrden(2, "Agua de Jamaica", new BigDecimal("30.00"), 1)), true);
+        service.agregarArticulos("1", List.of(new ItemOrden(2, "Agua de Jamaica", new BigDecimal("30.00"), 1)), true);
 
         assertEquals(3, productoDAO.stockDisponible.get(1), "el artículo que ya existía en la orden no debe volver a descontarse");
         assertEquals(4, productoDAO.stockDisponible.get(2), "el artículo nuevo sí debe descontar su stock");
@@ -362,7 +362,7 @@ class VentaServiceTest {
         productoDAO.stockDisponible.put(2, 0);
         VentaService service = new VentaService(ordenDAO, detalleDAO, productoDAO, new PagoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        assertThrows(VentaService.StockInsuficienteException.class, () -> service.agregarArticulos(1,
+        assertThrows(VentaService.StockInsuficienteException.class, () -> service.agregarArticulos("1",
                 List.of(new ItemOrden(2, "Agua de Jamaica", new BigDecimal("30.00"), 1)), true));
     }
 
@@ -378,7 +378,7 @@ class VentaServiceTest {
         service.crearOrdenComedor(9, List.of(new ItemOrden(1, "Tacos", new BigDecimal("100.00"), 3)), true);
         assertEquals(7, productoDAO.stockDisponible.get(1), "la venta debe haber descontado el stock primero");
 
-        Orden cancelada = service.cancelarOrden(Rol.CAJERO, 1);
+        Orden cancelada = service.cancelarOrden(Rol.CAJERO, "1");
 
         assertEquals(EstadoOrden.CANCELADA, cancelada.getEstado());
         assertEquals(10, productoDAO.stockDisponible.get(1), "debe restaurar exactamente la cantidad vendida");
@@ -400,7 +400,7 @@ class VentaServiceTest {
         assertEquals(8, productoDAO.stockDisponible.get(1));
         assertEquals(4, productoDAO.stockDisponible.get(2));
 
-        service.cancelarOrden(Rol.CAJERO, 1);
+        service.cancelarOrden(Rol.CAJERO, "1");
 
         assertEquals(10, productoDAO.stockDisponible.get(1), "cada artículo debe restaurarse por separado, no solo el primero");
         assertEquals(5, productoDAO.stockDisponible.get(2));
@@ -418,7 +418,7 @@ class VentaServiceTest {
         VentaService service = new VentaService(ordenDAO, detalleDAO, productoDAO, new PagoDAOFalso(), TRANSACCIONADOR_FALSO);
         service.crearOrdenComedor(9, List.of(new ItemOrden(1, "Tacos", new BigDecimal("145.00"), 5)), true);
 
-        service.cancelarOrden(Rol.CAJERO, 1);
+        service.cancelarOrden(Rol.CAJERO, "1");
 
         assertEquals(stockOriginal, productoDAO.stockDisponible.get(1),
                 "debe quedar exactamente en el nivel previo a la venta, no en un valor parcial");
@@ -433,10 +433,10 @@ class VentaServiceTest {
         VentaService service = new VentaService(ordenDAO, detalleDAO, productoDAO, new PagoDAOFalso(), TRANSACCIONADOR_FALSO);
         service.crearOrdenComedor(9, List.of(new ItemOrden(1, "Tacos", new BigDecimal("100.00"), 3)), true);
 
-        service.cancelarOrden(Rol.CAJERO, 1);
+        service.cancelarOrden(Rol.CAJERO, "1");
         assertEquals(10, productoDAO.stockDisponible.get(1));
 
-        assertThrows(VentaService.CancelacionInvalidaException.class, () -> service.cancelarOrden(Rol.CAJERO, 1));
+        assertThrows(VentaService.CancelacionInvalidaException.class, () -> service.cancelarOrden(Rol.CAJERO, "1"));
         assertEquals(10, productoDAO.stockDisponible.get(1), "la segunda cancelación no debe restaurar stock otra vez");
     }
 
@@ -457,7 +457,7 @@ class VentaServiceTest {
         productoDAO.stockDisponible.put(1, 5);
         VentaService service = new VentaService(ordenDAO, detalleDAO, productoDAO, new PagoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        assertThrows(RuntimeException.class, () -> service.cancelarOrden(Rol.CAJERO, 1));
+        assertThrows(RuntimeException.class, () -> service.cancelarOrden(Rol.CAJERO, "1"));
 
         assertEquals(5, productoDAO.stockDisponible.get(1), "si falla el cambio de estado, no debe restaurarse ningún stock");
         assertEquals(EstadoOrden.PENDIENTE, ordenDAO.ultimoCreado.getEstado(),
@@ -478,7 +478,7 @@ class VentaServiceTest {
         VentaService service = new VentaService(ordenDAO, detalleDAO, productoDAO, new PagoDAOFalso(), TRANSACCIONADOR_FALSO);
 
         VentaService.CancelacionInvalidaException excepcion = assertThrows(
-                VentaService.CancelacionInvalidaException.class, () -> service.cancelarOrden(Rol.CAJERO, 1));
+                VentaService.CancelacionInvalidaException.class, () -> service.cancelarOrden(Rol.CAJERO, "1"));
 
         assertTrue(excepcion.getMessage().contains("PAGADA"), "el mensaje debe indicar el estado real que bloqueó la cancelación");
         assertEquals(7, productoDAO.stockDisponible.get(1), "no debe restaurar stock si el estado no permite cancelar");
@@ -489,7 +489,7 @@ class VentaServiceTest {
         OrdenDAOFalso ordenDAO = new OrdenDAOFalso();
         VentaService service = new VentaService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(), new PagoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        assertThrows(VentaService.OrdenNoEncontradaException.class, () -> service.cancelarOrden(Rol.CAJERO, 999));
+        assertThrows(VentaService.OrdenNoEncontradaException.class, () -> service.cancelarOrden(Rol.CAJERO, "999"));
     }
 
     @Test
@@ -498,7 +498,7 @@ class VentaServiceTest {
         ordenDAO.ultimoCreado = ordenExistente(EstadoOrden.PENDIENTE);
         VentaService service = new VentaService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(), new PagoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        assertThrows(AccesoDenegadoException.class, () -> service.cancelarOrden(Rol.COCINA, 1));
+        assertThrows(AccesoDenegadoException.class, () -> service.cancelarOrden(Rol.COCINA, "1"));
     }
 
     /**
@@ -520,11 +520,11 @@ class VentaServiceTest {
         ProductoDAOFalso productoDAO = new ProductoDAOFalso();
         productoDAO.stockDisponible.put(1, 7); // ya se descontó al vender, esto es lo que hay ahora
         PagoDAOFalso pagoDAO = new PagoDAOFalso();
-        pagoDAO.pagosPorOrden.put(1, List.of(pagoDeEjemplo(1)));
+        pagoDAO.pagosPorOrden.put("1", List.of(pagoDeEjemplo("1")));
         VentaService service = new VentaService(ordenDAO, detalleDAO, productoDAO, pagoDAO, TRANSACCIONADOR_FALSO);
 
         VentaService.OrdenYaPagadaException excepcion = assertThrows(
-                VentaService.OrdenYaPagadaException.class, () -> service.cancelarOrden(Rol.CAJERO, 1));
+                VentaService.OrdenYaPagadaException.class, () -> service.cancelarOrden(Rol.CAJERO, "1"));
 
         assertTrue(excepcion.getMessage().contains("pago"), "el mensaje debe explicar que ya tiene un pago registrado");
         assertEquals(EstadoOrden.EN_PREPARACION, ordenDAO.ultimoCreado.getEstado(),
@@ -545,15 +545,15 @@ class VentaServiceTest {
         productoDAO.stockDisponible.put(1, 3);
         VentaService service = new VentaService(ordenDAO, detalleDAO, productoDAO, new PagoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        Orden cancelada = service.cancelarOrden(Rol.CAJERO, 1);
+        Orden cancelada = service.cancelarOrden(Rol.CAJERO, "1");
 
         assertEquals(EstadoOrden.CANCELADA, cancelada.getEstado());
         assertEquals(4, productoDAO.stockDisponible.get(1), "debe restaurar el stock de una orden nunca cobrada");
     }
 
-    private static Pago pagoDeEjemplo(int ordenId) {
+    private static Pago pagoDeEjemplo(String ordenId) {
         Pago pago = new Pago();
-        pago.setId(1);
+        pago.setId("1");
         pago.setOrdenId(ordenId);
         pago.setMetodoPago(MetodoPago.EFECTIVO);
         pago.setMonto(new BigDecimal("116.00"));
@@ -562,7 +562,7 @@ class VentaServiceTest {
 
     private static Orden ordenExistente(EstadoOrden estado) {
         Orden orden = new Orden();
-        orden.setId(1);
+        orden.setId("1");
         orden.setTipoOrden(TipoOrden.COMEDOR);
         orden.setUsuarioId(9);
         orden.setEstado(estado);
@@ -575,7 +575,7 @@ class VentaServiceTest {
 
     private static Orden ordenDomicilioExistente() {
         Orden orden = new Orden();
-        orden.setId(1);
+        orden.setId("1");
         orden.setTipoOrden(TipoOrden.DOMICILIO);
         orden.setUsuarioId(9);
         orden.setClienteId(55);
@@ -590,7 +590,7 @@ class VentaServiceTest {
 
     private static DetalleOrden detalleExistente(int productoId, String precioUnitario) {
         DetalleOrden detalle = new DetalleOrden();
-        detalle.setOrdenId(1);
+        detalle.setOrdenId("1");
         detalle.setProductoId(productoId);
         detalle.setCantidad(1);
         detalle.setPrecioUnitario(new BigDecimal(precioUnitario));
@@ -598,7 +598,6 @@ class VentaServiceTest {
     }
 
     private static class OrdenDAOFalso implements OrdenDAO {
-        int siguienteNumero;
         Orden ultimoCreado;
         boolean lanzarEnCancelar;
 
@@ -609,18 +608,18 @@ class VentaServiceTest {
 
         @Override
         public Orden crear(Orden orden, Connection conexion) {
-            orden.setId(1);
+            orden.setId("1");
             this.ultimoCreado = orden;
             return orden;
         }
 
         @Override
-        public Optional<Orden> obtenerPorId(Integer id) {
+        public Optional<Orden> obtenerPorId(String id) {
             return Optional.ofNullable(ultimoCreado);
         }
 
         @Override
-        public Optional<Orden> obtenerPorId(Integer id, Connection conexion) {
+        public Optional<Orden> obtenerPorId(String id, Connection conexion) {
             return obtenerPorId(id);
         }
 
@@ -640,7 +639,7 @@ class VentaServiceTest {
         }
 
         @Override
-        public boolean eliminar(Integer id) {
+        public boolean eliminar(String id) {
             return true;
         }
 
@@ -659,18 +658,13 @@ class VentaServiceTest {
             return List.of();
         }
 
-        @Override
-        public int siguienteNumeroOrden(int sucursalId) {
-            return siguienteNumero;
-        }
-
         /** Simula el UPDATE atómico real (ver OrdenDAO.cancelar): solo un registro (ultimoCreado). */
         @Override
-        public boolean cancelar(int ordenId, Connection conexion) {
+        public boolean cancelar(String ordenId, Connection conexion) {
             if (lanzarEnCancelar) {
                 throw new RuntimeException("fallo simulado al cancelar la orden");
             }
-            if (ultimoCreado == null || ultimoCreado.getId() != ordenId) {
+            if (ultimoCreado == null || !ultimoCreado.getId().equals(ordenId)) {
                 return false;
             }
             EstadoOrden estado = ultimoCreado.getEstado();
@@ -698,13 +692,13 @@ class VentaServiceTest {
             if (lanzarEnElSegundo && creados.size() == 1) {
                 throw new RuntimeException("fallo simulado al insertar el segundo detalle");
             }
-            detalle.setId(creados.size() + 1);
+            detalle.setId(String.valueOf(creados.size() + 1));
             creados.add(detalle);
             return detalle;
         }
 
         @Override
-        public Optional<DetalleOrden> obtenerPorId(Integer id) {
+        public Optional<DetalleOrden> obtenerPorId(String id) {
             return Optional.empty();
         }
 
@@ -719,27 +713,27 @@ class VentaServiceTest {
         }
 
         @Override
-        public boolean eliminar(Integer id) {
+        public boolean eliminar(String id) {
             return true;
         }
 
         @Override
-        public List<DetalleOrden> obtenerPorOrden(int ordenId) {
+        public List<DetalleOrden> obtenerPorOrden(String ordenId) {
             return List.copyOf(creados);
         }
 
         @Override
-        public List<DetalleOrden> obtenerPorOrden(int ordenId, Connection conexion) {
+        public List<DetalleOrden> obtenerPorOrden(String ordenId, Connection conexion) {
             return List.copyOf(creados);
         }
 
         @Override
-        public List<ModificadorAplicado> obtenerModificadores(int detalleOrdenId) {
+        public List<ModificadorAplicado> obtenerModificadores(String detalleOrdenId) {
             return List.of();
         }
 
         @Override
-        public void agregarModificador(int detalleOrdenId, int modificadorId, BigDecimal precioExtra) {
+        public void agregarModificador(String detalleOrdenId, int modificadorId, BigDecimal precioExtra) {
         }
     }
 
@@ -825,7 +819,7 @@ class VentaServiceTest {
      * {@link #pagosPorOrden} a propósito para simular una orden ya cobrada.
      */
     private static class PagoDAOFalso implements PagoDAO {
-        final Map<Integer, List<Pago>> pagosPorOrden = new HashMap<>();
+        final Map<String, List<Pago>> pagosPorOrden = new HashMap<>();
 
         @Override
         public Pago crear(Pago pago) {
@@ -838,7 +832,7 @@ class VentaServiceTest {
         }
 
         @Override
-        public Optional<Pago> obtenerPorId(Integer id) {
+        public Optional<Pago> obtenerPorId(String id) {
             return Optional.empty();
         }
 
@@ -853,12 +847,12 @@ class VentaServiceTest {
         }
 
         @Override
-        public boolean eliminar(Integer id) {
+        public boolean eliminar(String id) {
             return true;
         }
 
         @Override
-        public List<Pago> obtenerPorOrden(int ordenId) {
+        public List<Pago> obtenerPorOrden(String ordenId) {
             return pagosPorOrden.getOrDefault(ordenId, List.of());
         }
     }

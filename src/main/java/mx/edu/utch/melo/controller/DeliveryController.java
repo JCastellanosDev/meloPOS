@@ -6,6 +6,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
@@ -23,8 +24,11 @@ import mx.edu.utch.melo.model.TipoOrden;
 import mx.edu.utch.melo.nav.Navigator;
 import mx.edu.utch.melo.nav.Pantalla;
 import mx.edu.utch.melo.service.DeliveryService;
+import mx.edu.utch.melo.service.VentaService;
+import mx.edu.utch.melo.view.Dialogos;
 import mx.edu.utch.melo.sesion.SesionActual;
 import mx.edu.utch.melo.util.Dinero;
+import mx.edu.utch.melo.util.Folio;
 import mx.edu.utch.melo.view.EstadoVacioFactory;
 
 import java.math.BigDecimal;
@@ -62,6 +66,7 @@ public class DeliveryController {
     private SidebarController sidebarController;
 
     private final DeliveryService deliveryService;
+    private final VentaService ventaService;
     private final Navigator navigator;
     private final SesionActual sesion;
 
@@ -75,8 +80,10 @@ public class DeliveryController {
     private Window ventanaEnganchada;
     private ChangeListener<Boolean> listenerFocoPedidos;
 
-    public DeliveryController(DeliveryService deliveryService, Navigator navigator, SesionActual sesion) {
+    public DeliveryController(DeliveryService deliveryService, VentaService ventaService, Navigator navigator,
+                               SesionActual sesion) {
         this.deliveryService = deliveryService;
+        this.ventaService = ventaService;
         this.navigator = navigator;
         this.sesion = sesion;
     }
@@ -175,7 +182,7 @@ public class DeliveryController {
         List<DeliveryService.PedidoActivo> visibles = (filtro == null || filtro.isBlank())
                 ? ultimosDatos
                 : ultimosDatos.stream()
-                        .filter(dato -> String.valueOf(dato.orden().getId()).contains(filtro.trim()))
+                        .filter(dato -> String.valueOf(dato.orden().getId()).contains(filtro.trim().toLowerCase()))
                         .toList();
 
         if (visibles.isEmpty()) {
@@ -202,15 +209,17 @@ public class DeliveryController {
 
         Label lblCliente = new Label(cliente == null ? "Sin registrar" : cliente.getNombre());
         lblCliente.getStyleClass().add("text-body-strong");
+        lblCliente.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(lblCliente, Priority.ALWAYS);
 
         Label lblEstado = new Label(descripcionEstado(orden.getEstado()));
         lblEstado.getStyleClass().addAll(claseBadgeEstado(orden.getEstado()).split(" "));
+        lblEstado.setMinWidth(Label.USE_PREF_SIZE);
 
-        HBox encabezado = new HBox(lblCliente, lblEstado);
+        HBox encabezado = new HBox(8, lblCliente, lblEstado);
         encabezado.setAlignment(Pos.CENTER_LEFT);
 
-        Label lblFolio = new Label("Pedido #" + orden.getId());
+        Label lblFolio = new Label("Pedido #" + Folio.corto(orden.getId()));
         lblFolio.getStyleClass().add("text-muted");
 
         FontIcon lblIcono = new FontIcon("mdi2m-map-marker-outline");
@@ -234,7 +243,12 @@ public class DeliveryController {
 
         Region espaciador = new Region();
         HBox.setHgrow(espaciador, Priority.ALWAYS);
-        HBox filaInferior = new HBox(8, lblTotal, espaciador, btnAgregar, btnCobrar);
+        Button btnCancelar = new Button(null, new FontIcon("mdi2c-close-circle-outline"));
+        btnCancelar.getStyleClass().add("btn-icon-danger-sm");
+        btnCancelar.setTooltip(new Tooltip("Cancelar pedido"));
+        btnCancelar.setOnAction(evento -> onCancelarPedido(orden));
+
+        HBox filaInferior = new HBox(8, lblTotal, espaciador, btnCancelar, btnAgregar, btnCobrar);
         filaInferior.setAlignment(Pos.CENTER_LEFT);
 
         VBox tarjeta = new VBox(8, encabezado, lblFolio, filaDireccion, filaInferior);
@@ -242,6 +256,21 @@ public class DeliveryController {
         tarjeta.setPrefWidth(340);
         VBox.setMargin(tarjeta, new Insets(0));
         return tarjeta;
+    }
+
+    private void onCancelarPedido(Orden orden) {
+        String folio = Folio.corto(orden.getId());
+        if (!Dialogos.confirmar("Cancelar pedido #" + folio, "Los artículos regresan al inventario.", "Cancelar pedido")) {
+            return;
+        }
+        Async.ejecutar(
+                () -> ventaService.cancelarOrden(sesion.getUsuarioActivo().getRol(), orden.getId()),
+                cancelada -> cargarPedidos(),
+                error -> {
+                    Dialogos.aviso("No se pudo cancelar", "El pedido #" + folio + " ya no se puede cancelar.");
+                    cargarPedidos();
+                }
+        );
     }
 
     /** Reabre MenuPedido en modo edición sobre esta orden (ver SesionActual.setOrdenAEditar, VentaService.agregarArticulos). */

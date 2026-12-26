@@ -35,6 +35,12 @@ public final class FilaEntidadFactory {
      */
     public static Node crear(String inicialAvatar, String titulo, String subtitulo, String notaIntermedia,
                               String etiquetaEstado, String claseBadge) {
+        return crear(inicialAvatar, titulo, subtitulo, notaIntermedia, etiquetaEstado, claseBadge, null);
+    }
+
+    /** @param accion nodo opcional al final de la fila (ver Inventario: botón Editar). */
+    public static Node crear(String inicialAvatar, String titulo, String subtitulo, String notaIntermedia,
+                              String etiquetaEstado, String claseBadge, Node accion) {
         HBox fila = new HBox(14);
         fila.setAlignment(Pos.CENTER_LEFT);
         fila.getStyleClass().add("order-card");
@@ -67,6 +73,9 @@ public final class FilaEntidadFactory {
         Label lblEstado = new Label(etiquetaEstado);
         lblEstado.getStyleClass().addAll(claseBadge.split(" "));
         fila.getChildren().add(lblEstado);
+        if (accion != null) {
+            fila.getChildren().add(accion);
+        }
 
         return fila;
     }

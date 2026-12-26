@@ -32,10 +32,13 @@ public final class FilaArticuloFactory {
         Label lblNombre = new Label(item.getCantidad() + "×  " + item.getNombre());
         lblNombre.getStyleClass().add("cart-item-name");
         lblNombre.setWrapText(true);
+        lblNombre.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(lblNombre, Priority.ALWAYS);
 
         Label lblPrecio = new Label(Dinero.formatear(item.getSubtotal()));
         lblPrecio.getStyleClass().add("text-price");
+        // Un monto nunca se recorta: si falta espacio, cede el nombre (que sí puede partirse en dos líneas).
+        lblPrecio.setMinWidth(Region.USE_PREF_SIZE);
 
         HBox filaSuperior = new HBox(8, lblNombre, lblPrecio);
         filaSuperior.setAlignment(Pos.TOP_LEFT);

@@ -315,12 +315,12 @@ class DashboardServiceTest {
         }
 
         @Override
-        public Optional<Orden> obtenerPorId(Integer id) {
+        public Optional<Orden> obtenerPorId(String id) {
             return Optional.empty();
         }
 
         @Override
-        public Optional<Orden> obtenerPorId(Integer id, java.sql.Connection conexion) {
+        public Optional<Orden> obtenerPorId(String id, java.sql.Connection conexion) {
             return Optional.empty();
         }
 
@@ -340,7 +340,7 @@ class DashboardServiceTest {
         }
 
         @Override
-        public boolean eliminar(Integer id) {
+        public boolean eliminar(String id) {
             return true;
         }
 
@@ -360,12 +360,7 @@ class DashboardServiceTest {
         }
 
         @Override
-        public int siguienteNumeroOrden(int sucursalId) {
-            return 1;
-        }
-
-        @Override
-        public boolean cancelar(int ordenId, java.sql.Connection conexion) {
+        public boolean cancelar(String ordenId, java.sql.Connection conexion) {
             return true;
         }
     }

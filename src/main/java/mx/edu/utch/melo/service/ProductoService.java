@@ -31,16 +31,32 @@ public class ProductoService {
         return productoDAO.obtenerPorSucursal(sucursalId);
     }
 
+    /** Menú para tomar pedidos: solo lo disponible en esta sucursal (cada una tiene su catálogo, ver CLAUDE.md). */
+    public List<Producto> obtenerMenuActivo(int sucursalId) {
+        return productoDAO.obtenerPorSucursal(sucursalId).stream()
+                .filter(Producto::isDisponible)
+                .toList();
+    }
+
     /**
-     * Menú de productos activos para tomar pedidos (ver MenuPOSController/MenuPedidoController).
-     * Nota de un bug preexistente, no corregido aquí porque no es el objetivo de este cambio (ver
-     * CLAUDE.md e InventarioController): a diferencia de {@link #obtenerPorSucursal(int)}, el DAO
-     * subyacente no filtra por sucursal_id -- en una cadena con más de una sucursal, el menú podría
-     * mostrar productos de otra sucursal. Se mueve la llamada del Controller al Service sin cambiar
-     * ese comportamiento.
+     * Ajuste manual desde Inventario: precio, existencias contadas, mínimo y disponibilidad. Las
+     * existencias se reemplazan por el conteo físico; las ventas las siguen descontando por su lado.
      */
-    public List<Producto> obtenerMenuActivo() {
-        return productoDAO.obtenerTodosActivos();
+    public boolean actualizarInventario(Rol rolSolicitante, Producto producto, BigDecimal precio, int existencias,
+                                         int stockMinimo, boolean disponible) {
+        ControlAcceso.exigirRol(rolSolicitante, "editar un producto", Rol.ADMINISTRADOR);
+        if (precio.signum() < 0 || existencias < 0 || stockMinimo < 0) {
+            throw new IllegalArgumentException("Precio, existencias y mínimo no pueden ser negativos.");
+        }
+        BigDecimal precioAnterior = producto.getPrecio();
+        producto.setPrecio(precio);
+        producto.setCantidadDisponible(existencias);
+        producto.setStockMinimo(stockMinimo);
+        producto.setDisponible(disponible);
+        boolean actualizado = productoDAO.actualizar(producto);
+        Auditoria.registrar(rolSolicitante, "edición de producto", "productoId=" + producto.getId()
+                + " precioAnterior=" + precioAnterior + " precio=" + precio + " existencias=" + existencias);
+        return actualizado;
     }
 
     /**

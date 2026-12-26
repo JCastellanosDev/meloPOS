@@ -10,7 +10,9 @@ import mx.edu.utch.melo.dao.ReporteDAO;
 import mx.edu.utch.melo.model.TipoOrden;
 import mx.edu.utch.melo.model.reporte.VentaDiaria;
 import mx.edu.utch.melo.nav.Navigator;
+import mx.edu.utch.melo.model.Rol;
 import mx.edu.utch.melo.nav.Pantalla;
+import mx.edu.utch.melo.security.ControlAcceso;
 import mx.edu.utch.melo.sesion.SesionActual;
 import mx.edu.utch.melo.util.Dinero;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -75,11 +77,22 @@ public class DashboardController {
         btnDomicilio.setOnAction(e -> navigator.navigateTo(Pantalla.PEDIDOS));
         btnVerReportes.setOnAction(e -> navigator.navigateTo(Pantalla.REPORTES));
 
+        ajustarAccesosAlRol();
         btnReservaciones.setDisable(true);
         Tooltip.install(btnReservaciones, new Tooltip("Próximamente"));
 
         mostrarFechaEIcono();
         cargarResumen();
+    }
+
+    private void ajustarAccesosAlRol() {
+        if (!sesion.haySesion()) {
+            return;
+        }
+        Rol rol = sesion.getUsuarioActivo().getRol();
+        btnComedor.setDisable(!ControlAcceso.puedeAcceder(rol, Pantalla.MENU));
+        btnDomicilio.setDisable(!ControlAcceso.puedeAcceder(rol, Pantalla.PEDIDOS));
+        btnVerReportes.setDisable(!ControlAcceso.puedeAcceder(rol, Pantalla.REPORTES));
     }
 
     private void mostrarFechaEIcono() {
@@ -117,7 +130,10 @@ public class DashboardController {
         txtSaludo.setText(saludoSegunHora() + ",");
         txtUsuario.setText(resumen.nombreUsuario());
         txtPedidosActivos.setText(resumen.pedidosActivos() + " activos");
-        txtVentaActual.setText(Dinero.formatear(resumen.totalHoy()) + " hoy");
+        // Las ventas del día son información de gerencia, igual que la pantalla de Reportes.
+        boolean veVentas = sesion.haySesion()
+                && ControlAcceso.puedeAcceder(sesion.getUsuarioActivo().getRol(), Pantalla.REPORTES);
+        txtVentaActual.setText(veVentas ? Dinero.formatear(resumen.totalHoy()) + " hoy" : "Solo administración");
     }
 
     private String saludoSegunHora() {

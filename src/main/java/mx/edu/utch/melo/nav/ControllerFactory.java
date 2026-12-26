@@ -28,6 +28,7 @@ import mx.edu.utch.melo.service.ProductoService;
 import mx.edu.utch.melo.service.SucursalService;
 import mx.edu.utch.melo.service.TurnoService;
 import mx.edu.utch.melo.service.UsuarioService;
+import mx.edu.utch.melo.service.VCardExportService;
 import mx.edu.utch.melo.service.VentaService;
 import mx.edu.utch.melo.sesion.SesionActual;
 
@@ -139,6 +140,7 @@ public class ControllerFactory implements Callback<Class<?>, Object> {
         registro.put(DeliveryService.class, contexto.getDeliveryService());
         registro.put(DescuentoDAO.class, contexto.getDescuentoDAO());
         registro.put(DescuentoService.class, contexto.getDescuentoService());
+        registro.put(VCardExportService.class, contexto.getVCardExportService());
 
         return registro;
     }

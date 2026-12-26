@@ -14,12 +14,15 @@
         <fx:include fx:id="sidebar" source="Sidebar.fxml"/>
     </left>
 
-    <!-- ===== BARRA SUPERIOR ===== -->
+    <!-- ===== CONTENIDO: topbar + centro, a la derecha del sidebar (el sidebar llega de arriba a abajo) ===== -->
+    <center>
+        <BorderPane>
+<!-- ===== BARRA SUPERIOR ===== -->
     <top>
         <HBox prefHeight="64" alignment="CENTER_LEFT" styleClass="topbar">
             <Label text="Inventario" styleClass="topbar-title"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Label fx:id="lblStockBajo" text="0 con stock bajo" styleClass="badge badge-urgent"/>
+            <Label fx:id="lblStockBajo" text="0 con stock bajo" styleClass="badge, badge-urgent"/>
             <fx:include fx:id="topbar" source="Topbar.fxml"/>
         </HBox>
     </top>
@@ -27,14 +30,16 @@
     <!-- ===== CENTRO ===== -->
     <center>
         <ScrollPane fitToWidth="true" styleClass="kds-scroll">
-            <VBox styleClass="pad-32 gap-16" alignment="TOP_CENTER">
-                <VBox prefWidth="760" styleClass="gap-12">
+            <VBox styleClass="pad-32, gap-16" alignment="TOP_CENTER">
+                <VBox prefWidth="760" maxWidth="900" styleClass="gap-12">
                     <Label text="Existencias de esta sucursal" styleClass="text-subtitle"/>
                     <!-- Contenedor dinámico: se llena en tiempo de ejecución (ver InventarioController) -->
                     <VBox fx:id="listaProductos" spacing="10"/>
                 </VBox>
             </VBox>
         </ScrollPane>
+    </center>
+        </BorderPane>
     </center>
 
 </BorderPane>

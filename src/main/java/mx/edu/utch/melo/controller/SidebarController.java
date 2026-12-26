@@ -2,10 +2,14 @@ package mx.edu.utch.melo.controller;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.VBox;
 import mx.edu.utch.melo.nav.Navigator;
+import mx.edu.utch.melo.model.Usuario;
 import mx.edu.utch.melo.nav.Pantalla;
+import mx.edu.utch.melo.security.ControlAcceso;
+import mx.edu.utch.melo.sesion.SesionActual;
 
 import java.util.List;
 import java.util.Map;
@@ -36,6 +40,9 @@ public class SidebarController {
     private Button btnPersonal;
 
     @FXML
+    private Button btnClientes;
+
+    @FXML
     private Button btnInventario;
 
     @FXML
@@ -52,24 +59,38 @@ public class SidebarController {
     private List<Button> botonesNav;
     private Map<Pantalla, Button> mapaBotones;
 
-    public SidebarController(Navigator navigator) {
+    @FXML
+    private Button btnCuentas;
+    @FXML
+    private Button btnCerrarSesion;
+    @FXML
+    private Label lblUsuario;
+    @FXML
+    private Label lblInicial;
+
+    private final SesionActual sesion;
+
+    public SidebarController(Navigator navigator, SesionActual sesion) {
         this.navigator = navigator;
+        this.sesion = sesion;
     }
 
     @FXML
     void initialize() {
         botonesNav = List.of(btnMesas, btnMenu, btnCocina, btnDomicilio,
-                btnPedidos, btnPersonal, btnInventario, btnReportes, btnCaja, btnAjustes);
+                btnCuentas, btnPedidos, btnPersonal, btnClientes, btnInventario, btnReportes, btnCaja, btnAjustes);
 
-        mapaBotones = Map.of(
-                Pantalla.MENU, btnMenu,
-                Pantalla.DOMICILIO, btnDomicilio,
-                Pantalla.PEDIDOS, btnPedidos,
-                Pantalla.PERSONAL, btnPersonal,
-                Pantalla.INVENTARIO, btnInventario,
-                Pantalla.REPORTES, btnReportes,
-                Pantalla.CAJA, btnCaja,
-                Pantalla.AJUSTES, btnAjustes
+        mapaBotones = Map.ofEntries(
+                Map.entry(Pantalla.MENU, btnMenu),
+                Map.entry(Pantalla.CUENTAS, btnCuentas),
+                Map.entry(Pantalla.DOMICILIO, btnDomicilio),
+                Map.entry(Pantalla.PEDIDOS, btnPedidos),
+                Map.entry(Pantalla.PERSONAL, btnPersonal),
+                Map.entry(Pantalla.CLIENTES, btnClientes),
+                Map.entry(Pantalla.INVENTARIO, btnInventario),
+                Map.entry(Pantalla.REPORTES, btnReportes),
+                Map.entry(Pantalla.CAJA, btnCaja),
+                Map.entry(Pantalla.AJUSTES, btnAjustes)
         );
 
         btnMenu.setOnAction(e -> navigator.navigateTo(Pantalla.MENU));
@@ -78,9 +99,11 @@ public class SidebarController {
         // Órdenes tampoco es una pestaña: es la ventana emergente de cobro que abre MenuPOSController
         // al presionar "Cobrar Cuenta" (ver Pantalla.ORDENES ahí) -- por eso no tiene botón propio aquí.
         btnCocina.setOnAction(e -> navigator.abrirVentana(Pantalla.COCINA, "melo - Pantalla de Cocina"));
+        btnCuentas.setOnAction(e -> navigator.navigateTo(Pantalla.CUENTAS));
         btnDomicilio.setOnAction(e -> navigator.navigateTo(Pantalla.DOMICILIO));
         btnPedidos.setOnAction(e -> navigator.navigateTo(Pantalla.PEDIDOS));
         btnPersonal.setOnAction(e -> navigator.navigateTo(Pantalla.PERSONAL));
+        btnClientes.setOnAction(e -> navigator.navigateTo(Pantalla.CLIENTES));
         btnInventario.setOnAction(e -> navigator.navigateTo(Pantalla.INVENTARIO));
         btnReportes.setOnAction(e -> navigator.navigateTo(Pantalla.REPORTES));
         btnCaja.setOnAction(e -> navigator.navigateTo(Pantalla.CAJA));
@@ -90,6 +113,33 @@ public class SidebarController {
         deshabilitarProximamente(btnMesas);
 
         Tooltip.install(logoContenedor, new Tooltip("Ir al Panel Principal"));
+        btnCerrarSesion.setTooltip(new Tooltip("Cerrar sesión"));
+        ajustarASesion();
+    }
+
+    /** Cada empleado ve su nombre y solo lo que su rol puede abrir (la validación real sigue en SceneManager). */
+    private void ajustarASesion() {
+        if (!sesion.haySesion()) {
+            return;
+        }
+        Usuario usuario = sesion.getUsuarioActivo();
+        lblUsuario.setText(usuario.getNombre());
+        lblInicial.setText(usuario.getNombre().substring(0, 1).toUpperCase());
+        mapaBotones.forEach((pantalla, boton) -> mostrarSegunRol(boton, usuario, pantalla));
+        mostrarSegunRol(btnCocina, usuario, Pantalla.COCINA);
+    }
+
+    private void mostrarSegunRol(Button boton, Usuario usuario, Pantalla pantalla) {
+        boolean permitido = ControlAcceso.puedeAcceder(usuario.getRol(), pantalla);
+        boton.setVisible(permitido);
+        boton.setManaged(permitido);
+    }
+
+    @FXML
+    private void onCerrarSesion() {
+        navigator.cerrarVentanasSecundarias();
+        sesion.cerrarSesion();
+        navigator.navigateTo(Pantalla.LOGIN);
     }
 
     @FXML

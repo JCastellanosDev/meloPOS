@@ -14,8 +14,9 @@ import mx.edu.utch.melo.model.Categoria;
 import mx.edu.utch.melo.model.ItemOrden;
 import mx.edu.utch.melo.model.Producto;
 import mx.edu.utch.melo.model.Sucursal;
-import mx.edu.utch.melo.model.Rol;
 import mx.edu.utch.melo.nav.Navigator;
+import mx.edu.utch.melo.util.Folio;
+import mx.edu.utch.melo.model.TipoOrden;
 import mx.edu.utch.melo.nav.Pantalla;
 import mx.edu.utch.melo.security.ControlAcceso;
 import mx.edu.utch.melo.service.CategoriaService;
@@ -111,8 +112,21 @@ public class MenuPOSController {
     /** Si la sucursal activa cobra IVA (ver Sucursal.isAplicaIva); se resuelve al cargar la pantalla. */
     private boolean aplicaIva = true;
 
-    /** id que tendrá la orden que se está armando ahora mismo, antes de crearla (ver OrdenDAO.siguienteNumeroOrden). */
+    /** Folio local de la orden que se está armando ahora mismo -- puramente un contador de esta
+     * sesión de caja (como el ticket de un mostrador), independiente del id real de la orden en
+     * base de datos. Antes se sincronizaba con OrdenDAO.siguienteNumeroOrden (MAX(id)+1), pero
+     * ordenes.id ahora es un UUID (ver Modo Offline, db/schema.sql): no se puede prever ni
+     * mostrar como número, así que este folio ya no tiene ninguna relación con el id real -- solo
+     * cuenta cuántas órdenes ha armado esta terminal desde que se abrió esta pantalla. */
     private int numeroOrdenActual = 1;
+
+    /** Comer aquí o para llevar: los dos se cobran antes de preparar (ver VentaService.crearOrdenMostrador). */
+    private TipoOrden canalSeleccionado = TipoOrden.COMEDOR;
+
+    @FXML
+    private Button btnComerAqui;
+    @FXML
+    private Button btnParaLlevar;
 
     /** Carritos pausados con "Poner en Espera" mientras el cliente decide; ninguno toca la base de datos todavía. */
     private final ObservableList<PedidoEnEspera> pedidosEnEspera = FXCollections.observableArrayList();
@@ -140,6 +154,10 @@ public class MenuPOSController {
     void initialize() {
         sidebarController.activar(Pantalla.MENU);
         actualizarTotales();
+        seleccionarCanal(TipoOrden.COMEDOR);
+        if (sesion.haySesion() && !puedeCobrar()) {
+            btnCobrar.setText("Enviar a Caja");
+        }
         // Filtra en memoria sobre todosLosProductos, ya cargados -- mismo patrón que
         // DeliveryController.aplicarFiltro (ver renderizarMenu), no vuelve a consultar la BD.
         txtBuscarProducto.textProperty().addListener((observable, antes, actual) -> renderizarMenu());
@@ -154,23 +172,22 @@ public class MenuPOSController {
         );
     }
 
-    /** Se ejecuta en un hilo aparte (ver Async): productos, categorías, sucursal, cajero y siguiente # de orden, juntos. */
+    /** Se ejecuta en un hilo aparte (ver Async): productos, categorías, sucursal y cajero, juntos. */
     private DatosIniciales construirDatosIniciales() {
         int sucursalId = sesion.getSucursalActivaId();
-        List<Producto> productos = productoService.obtenerMenuActivo();
+        List<Producto> productos = productoService.obtenerMenuActivo(sesion.getSucursalActivaId());
         List<Categoria> categorias = categoriaService.obtenerTodos();
         Sucursal sucursal = sucursalService.obtenerPorIdOpcional(sucursalId).orElse(null);
         boolean iva = sucursal == null || sucursal.isAplicaIva();
-        int siguienteNumero = ventaService.siguienteNumeroOrden(sucursalId);
         String nombreCajero = sesion.getUsuarioActivo().getNombre();
-        return new DatosIniciales(productos, categorias, sucursal, iva, siguienteNumero, nombreCajero, LocalDateTime.now());
+        return new DatosIniciales(productos, categorias, sucursal, iva, nombreCajero, LocalDateTime.now());
     }
 
     private void renderizarDatosIniciales(DatosIniciales datos) {
         this.aplicaIva = datos.aplicaIva();
         this.todosLosProductos = datos.productos();
         this.categoriasCargadas = datos.categorias();
-        mostrarNumeroOrden(datos.siguienteNumero());
+        mostrarNumeroOrden(numeroOrdenActual);
         lblCajero.setText("Cajero: " + datos.nombreCajero());
         lblFechaHora.setText(datos.fechaHora().format(FORMATO_FECHA_HORA));
         Sucursal sucursal = datos.sucursal();
@@ -300,23 +317,29 @@ public class MenuPOSController {
         }
         ocultarErrorCobro();
 
-        Rol rol = sesion.getUsuarioActivo().getRol();
-        if (!ControlAcceso.puedeAcceder(rol, Pantalla.ORDENES)) {
-            mostrarErrorCobro("Tu rol no puede cobrar cuentas. Pide ayuda a un cajero.");
-            return;
-        }
+        boolean abrirCobro = puedeCobrar();
+        TipoOrden canal = canalSeleccionado;
 
         btnCobrar.setDisable(true);
         List<ItemOrden> copiaArticulos = List.copyOf(articulos);
         boolean cobrarIva = aplicaIva;
 
         Async.ejecutar(
-                () -> ventaService.crearOrdenComedor(sesion.getUsuarioActivo().getId(), copiaArticulos, cobrarIva),
+                () -> ventaService.crearOrdenMostrador(canal, sesion.getUsuarioActivo().getId(), copiaArticulos, cobrarIva),
                 ordenCreada -> {
-                    sesion.setOrdenEnProceso(ordenCreada.getId());
                     articulos.clear();
                     renderizarArticulos();
-                    mostrarNumeroOrden(ordenCreada.getId() + 1);
+                    // El folio local (ver numeroOrdenActual) ya no se deriva del id real de la
+                    // orden -- ordenes.id es un UUID desde Modo Offline, no un número que se
+                    // pueda prever ni mostrar. Solo avanza el contador de esta terminal.
+                    int folioSiguiente = numeroOrdenActual + 1;
+                    mostrarNumeroOrden(folioSiguiente);
+                    if (!abrirCobro) {
+                        // El mesero no cobra: la cuenta queda en Cuentas para el cajero.
+                        mostrarAvisoCobro("Cuenta #" + Folio.corto(ordenCreada.getId()) + " enviada a caja.");
+                        return;
+                    }
+                    sesion.setOrdenEnProceso(ordenCreada.getId());
                     // El cobro es una ventana emergente (ver Pantalla.ORDENES), no una pestaña:
                     // el Menú se queda abierto detrás, ya con el carrito vacío.
                     // La orden ya se creó y guardó en la sesión aunque abrirVentana falle abajo:
@@ -324,7 +347,7 @@ public class MenuPOSController {
                     try {
                         navigator.abrirVentana(Pantalla.ORDENES, "melo - Cobrar");
                     } catch (RuntimeException fallaNavegacion) {
-                        mostrarErrorCobro("La orden #" + (ordenCreada.getId() + 1)
+                        mostrarErrorCobro("La orden #" + folioSiguiente
                                 + " se guardó, pero no se pudo abrir la ventana de cobro.");
                     } finally {
                         btnCobrar.setDisable(articulos.isEmpty());
@@ -335,6 +358,30 @@ public class MenuPOSController {
                     mostrarErrorCobro("No se pudo crear la orden. Intenta de nuevo.");
                 }
         );
+    }
+
+    private boolean puedeCobrar() {
+        return ControlAcceso.puedeAcceder(sesion.getUsuarioActivo().getRol(), Pantalla.ORDENES);
+    }
+
+    @FXML
+    void onComerAqui() {
+        seleccionarCanal(TipoOrden.COMEDOR);
+    }
+
+    @FXML
+    void onParaLlevar() {
+        seleccionarCanal(TipoOrden.PARA_LLEVAR);
+    }
+
+    private void seleccionarCanal(TipoOrden canal) {
+        canalSeleccionado = canal;
+        marcarCanal(btnComerAqui, canal == TipoOrden.COMEDOR);
+        marcarCanal(btnParaLlevar, canal == TipoOrden.PARA_LLEVAR);
+    }
+
+    private void marcarCanal(Button boton, boolean activo) {
+        boton.getStyleClass().setAll("button", activo ? "tab-item-active" : "tab-item");
     }
 
     /** Pausa el carrito actual (ej. el cliente todavía no decide) y deja la pantalla libre para tomar otro pedido. */
@@ -385,14 +432,21 @@ public class MenuPOSController {
         lblErrorCobro.setManaged(true);
     }
 
+    private void mostrarAvisoCobro(String mensaje) {
+        lblErrorCobro.getStyleClass().setAll("label", "form-success");
+        lblErrorCobro.setText(mensaje);
+        lblErrorCobro.setVisible(true);
+        lblErrorCobro.setManaged(true);
+    }
+
     private void ocultarErrorCobro() {
+        lblErrorCobro.getStyleClass().setAll("label", "form-error");
         lblErrorCobro.setVisible(false);
         lblErrorCobro.setManaged(false);
     }
 
     private record DatosIniciales(List<Producto> productos, List<Categoria> categorias, Sucursal sucursal,
-                                   boolean aplicaIva, int siguienteNumero, String nombreCajero,
-                                   LocalDateTime fechaHora) {
+                                   boolean aplicaIva, String nombreCajero, LocalDateTime fechaHora) {
     }
 
     private record PedidoEnEspera(int numeroOrden, List<ItemOrden> articulos) {

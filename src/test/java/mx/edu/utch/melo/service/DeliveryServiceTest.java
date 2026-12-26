@@ -167,8 +167,8 @@ class DeliveryServiceTest {
 
         List<DeliveryService.PedidoActivo> pedidos = service.obtenerPedidosActivos(TipoOrden.DOMICILIO);
 
-        List<Integer> idsVisibles = pedidos.stream().map(p -> p.orden().getId()).sorted().toList();
-        assertEquals(List.of(1, 2, 3), idsVisibles,
+        List<String> idsVisibles = pedidos.stream().map(p -> p.orden().getId()).sorted().toList();
+        assertEquals(List.of("1", "2", "3"), idsVisibles,
                 "solo las órdenes DOMICILIO que no están ENTREGADA/PAGADA/CANCELADA deben llegar a la pantalla");
     }
 
@@ -180,7 +180,7 @@ class DeliveryServiceTest {
 
     private static Orden ordenDeEjemploConTipoYEstado(int id, TipoOrden tipo, EstadoOrden estado) {
         Orden orden = new Orden();
-        orden.setId(id);
+        orden.setId(String.valueOf(id));
         orden.setTipoOrden(tipo);
         orden.setEstado(estado);
         orden.setClienteId(null);
@@ -190,7 +190,7 @@ class DeliveryServiceTest {
 
     private Orden ordenDeEjemplo(int id, Integer clienteId, String total) {
         Orden orden = new Orden();
-        orden.setId(id);
+        orden.setId(String.valueOf(id));
         orden.setTipoOrden(TipoOrden.DOMICILIO);
         orden.setEstado(EstadoOrden.EN_PREPARACION);
         orden.setClienteId(clienteId);
@@ -226,11 +226,6 @@ class DeliveryServiceTest {
         }
 
         @Override
-        public int siguienteNumeroOrden(int sucursalId) {
-            return 1;
-        }
-
-        @Override
         public Orden crear(Orden orden, Connection conexion) {
             throw new UnsupportedOperationException("no usado en esta prueba");
         }
@@ -241,12 +236,12 @@ class DeliveryServiceTest {
         }
 
         @Override
-        public Optional<Orden> obtenerPorId(Integer id, Connection conexion) {
+        public Optional<Orden> obtenerPorId(String id, Connection conexion) {
             throw new UnsupportedOperationException("no usado en esta prueba");
         }
 
         @Override
-        public boolean cancelar(int ordenId, Connection conexion) {
+        public boolean cancelar(String ordenId, Connection conexion) {
             throw new UnsupportedOperationException("no usado en esta prueba");
         }
 
@@ -256,7 +251,7 @@ class DeliveryServiceTest {
         }
 
         @Override
-        public Optional<Orden> obtenerPorId(Integer id) {
+        public Optional<Orden> obtenerPorId(String id) {
             throw new UnsupportedOperationException("no usado en esta prueba");
         }
 
@@ -271,7 +266,7 @@ class DeliveryServiceTest {
         }
 
         @Override
-        public boolean eliminar(Integer id) {
+        public boolean eliminar(String id) {
             throw new UnsupportedOperationException("no usado en esta prueba");
         }
     }

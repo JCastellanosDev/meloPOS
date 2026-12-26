@@ -21,10 +21,14 @@ import java.util.List;
  */
 public class ReporteDAOImpl implements ReporteDAO {
 
+    /** Una venta es lo que ya se cobró: una cuenta pendiente o un domicilio sin pagar todavía no es ingreso. */
+    private static final String ORDEN_COBRADA =
+            "o.estado <> 'CANCELADA' AND EXISTS (SELECT 1 FROM pagos cobro WHERE cobro.orden_id = o.id) ";
+
     private static final String SQL_VENTAS_POR_PERIODO =
             "SELECT DATE(o.fecha_creacion) AS dia, SUM(o.total) AS total "
                     + "FROM ordenes o INNER JOIN usuarios u ON u.id = o.usuario_id "
-                    + "WHERE u.sucursal_id = ? AND o.estado <> 'CANCELADA' "
+                    + "WHERE u.sucursal_id = ? AND " + ORDEN_COBRADA + ""
                     + "AND DATE(o.fecha_creacion) BETWEEN ? AND ? "
                     + "GROUP BY DATE(o.fecha_creacion) ORDER BY dia";
 
@@ -34,7 +38,7 @@ public class ReporteDAOImpl implements ReporteDAO {
                     + "INNER JOIN ordenes o ON o.id = d.orden_id "
                     + "INNER JOIN usuarios u ON u.id = o.usuario_id "
                     + "INNER JOIN productos p ON p.id = d.producto_id "
-                    + "WHERE u.sucursal_id = ? AND o.estado <> 'CANCELADA' "
+                    + "WHERE u.sucursal_id = ? AND " + ORDEN_COBRADA + ""
                     + "AND DATE(o.fecha_creacion) BETWEEN ? AND ? "
                     + "GROUP BY p.id, p.nombre ORDER BY cantidad DESC LIMIT ?";
 

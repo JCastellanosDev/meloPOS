@@ -36,14 +36,28 @@ import java.util.Optional;
 public class SesionActual {
 
     private volatile Usuario usuarioActivo;
-    private volatile Integer ordenEnProcesoId;
+    private volatile String ordenEnProcesoId;
     private volatile Integer clienteEnProcesoId;
     private volatile BigDecimal distanciaKmEnProceso;
     private volatile TipoDescuento descuentoSeleccionadoEnProceso;
-    private volatile Integer ordenAEditarId;
+    private volatile String ordenAEditarId;
 
     public void iniciarSesion(Usuario usuario) {
         this.usuarioActivo = usuario;
+    }
+
+    /** Vacía la sesión y todo lo que estaba en proceso: el siguiente empleado no debe heredar nada. */
+    public void cerrarSesion() {
+        usuarioActivo = null;
+        ordenEnProcesoId = null;
+        clienteEnProcesoId = null;
+        distanciaKmEnProceso = null;
+        descuentoSeleccionadoEnProceso = null;
+        ordenAEditarId = null;
+    }
+
+    public boolean haySesion() {
+        return usuarioActivo != null;
     }
 
     public Usuario getUsuarioActivo() {
@@ -57,11 +71,11 @@ public class SesionActual {
         return getUsuarioActivo().getSucursalId();
     }
 
-    public void setOrdenEnProceso(Integer ordenId) {
+    public void setOrdenEnProceso(String ordenId) {
         this.ordenEnProcesoId = ordenId;
     }
 
-    public Optional<Integer> getOrdenEnProceso() {
+    public Optional<String> getOrdenEnProceso() {
         return Optional.ofNullable(ordenEnProcesoId);
     }
 
@@ -107,7 +121,7 @@ public class SesionActual {
      * en MenuPedidoController.initialize() significa "arma una orden nueva", el comportamiento de
      * siempre.
      */
-    public void setOrdenAEditar(Integer ordenId) {
+    public void setOrdenAEditar(String ordenId) {
         this.ordenAEditarId = ordenId;
     }
 
@@ -116,8 +130,8 @@ public class SesionActual {
      * una apertura posterior de MenuPedido para un pedido nuevo (ver PedidosController.abrirMenuPedido)
      * no debe heredar por accidente el modo edición de una apertura anterior.
      */
-    public Optional<Integer> consumirOrdenAEditar() {
-        Integer valor = ordenAEditarId;
+    public Optional<String> consumirOrdenAEditar() {
+        String valor = ordenAEditarId;
         ordenAEditarId = null;
         return Optional.ofNullable(valor);
     }

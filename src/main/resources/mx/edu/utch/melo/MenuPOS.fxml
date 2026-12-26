@@ -1,38 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.layout.*?>
-<?import javafx.scene.control.*?>
-<?import javafx.geometry.*?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane xmlns="http://javafx.com/javafx/21"
-            xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="mx.edu.utch.melo.controller.MenuPOSController"
-            prefWidth="1280" prefHeight="960"
-            stylesheets="@styles.css">
+<BorderPane prefHeight="960" prefWidth="1280" stylesheets="@styles.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="mx.edu.utch.melo.controller.MenuPOSController">
 
     <!-- ===== MENÚ LATERAL ===== -->
     <left>
-        <fx:include fx:id="sidebar" source="Sidebar.fxml"/>
+        <fx:include fx:id="sidebar" source="Sidebar.fxml" />
     </left>
 
-    <!-- ===== BARRA SUPERIOR ===== -->
+    <!-- ===== CONTENIDO: topbar + centro, a la derecha del sidebar (el sidebar llega de arriba a abajo) ===== -->
+    <center>
+        <BorderPane>
+<!-- ===== BARRA SUPERIOR ===== -->
     <top>
         <VBox styleClass="topbar">
-            <HBox prefHeight="64" alignment="CENTER_LEFT" spacing="16">
+            <HBox alignment="CENTER_LEFT" prefHeight="64" spacing="16">
                 <!-- Antes esta pantalla era la única sin ningún título visible (ver auditoría
                      UI/UX): el usuario se orientaba solo por el estado activo del Sidebar. -->
-                <Label text="Menú" styleClass="topbar-title"/>
+                <Label styleClass="topbar-title" text="Menú" />
                 <!-- Antes decorativo: sin fx:id, sin filtrar nada (ver MenuPOSController.renderizarMenu,
                      mismo patrón ya usado por DeliveryController.aplicarFiltro sobre la lista ya cargada). -->
-                <TextField fx:id="txtBuscarProducto" promptText="Buscar platillo..." prefWidth="260" styleClass="search-field"/>
-                <Region HBox.hgrow="ALWAYS"/>
-                <fx:include fx:id="topbar" source="Topbar.fxml"/>
+                <TextField fx:id="txtBuscarProducto" prefWidth="260" promptText="Buscar platillo..." styleClass="search-field" />
+                <Region HBox.hgrow="ALWAYS" />
+                <fx:include fx:id="topbar" source="Topbar.fxml" />
             </HBox>
 
             <!-- Categorías del menú: se llenan en tiempo de ejecución con las categorías reales
                  (ver MenuPOSController.renderizarCategorias), creadas por el usuario en Ajustes. -->
-            <HBox fx:id="filaCategorias" styleClass="pad-16 gap-8" alignment="CENTER_LEFT"/>
+            <HBox fx:id="filaCategorias" alignment="CENTER_LEFT" minHeight="52" styleClass="pad-0-24, gap-8" />
         </VBox>
     </top>
 
@@ -44,63 +51,76 @@
               FlowPane con las tarjetas de los platillos leídas desde la base de
               datos. No debe contener platillos escritos de forma estática aquí.
             -->
-            <FlowPane fx:id="contenedorMenu" hgap="16" vgap="16" alignment="TOP_LEFT" styleClass="pad-24"/>
+            <FlowPane fx:id="contenedorMenu" alignment="TOP_LEFT" hgap="16" styleClass="pad-24" vgap="16" />
         </ScrollPane>
+    </center>
+        </BorderPane>
     </center>
 
     <!-- ===== DERECHA: Panel de la orden ===== -->
     <right>
-        <VBox prefWidth="320" styleClass="order-panel">
+        <VBox prefWidth="340" styleClass="order-panel">
+
+            <!-- El riel del que cuelga la comanda: solo decorativo, marca que esto es un ticket real -->
+            <Region styleClass="ticket-rail" />
 
             <!-- Órdenes en espera (ver MenuPOSController.onPonerEnEspera): oculto si no hay ninguna -->
-            <FlowPane fx:id="filaPedidosEnEspera" hgap="8" vgap="8" visible="false" managed="false">
-                <VBox.margin><Insets bottom="16"/></VBox.margin>
-            </FlowPane>
+            <FlowPane fx:id="filaPedidosEnEspera" hgap="8" managed="false" vgap="8" visible="false" />
 
-            <!-- Encabezado: se ve como un ticket real -->
-            <VBox alignment="CENTER" styleClass="gap-4">
-                <Label fx:id="lblNumeroOrden" text="Orden #—" styleClass="text-title-sm"/>
-                <Label fx:id="lblSucursal" text="—" styleClass="text-body-strong"/>
-                <Label fx:id="lblTelefonoSucursal" text="—" styleClass="text-muted-lighter"/>
-                <Label fx:id="lblFechaHora" text="—" styleClass="text-muted-lighter"/>
-                <Label fx:id="lblCajero" text="Cajero: —" styleClass="text-muted"/>
+            <VBox styleClass="ticket-hoja" VBox.vgrow="ALWAYS">
+                <VBox styleClass="ticket-paper" VBox.vgrow="ALWAYS">
+
+                    <!-- Encabezado: se ve como un ticket real -->
+                    <VBox alignment="CENTER" spacing="1">
+                        <Label fx:id="lblNumeroOrden" styleClass="ticket-folio" text="Orden #—" />
+                        <Label fx:id="lblSucursal" styleClass="text-body-strong" text="—" />
+                        <Label fx:id="lblTelefonoSucursal" styleClass="text-muted-sm" text="—" />
+                        <Label fx:id="lblFechaHora" styleClass="text-muted-sm" text="—" />
+                        <Label fx:id="lblCajero" styleClass="text-muted-sm" text="Cajero: —" />
+                    </VBox>
+
+                    <Separator>
+                        <VBox.margin><Insets bottom="12" top="12" /></VBox.margin>
+                    </Separator>
+
+                    <!-- Artículos de la orden: se generan en tiempo de ejecución (ver MenuPOSController) -->
+                    <ScrollPane fitToWidth="true" styleClass="kds-scroll" VBox.vgrow="ALWAYS">
+                        <VBox fx:id="listaArticulos" styleClass="gap-10" />
+                    </ScrollPane>
+
+                    <!-- Totales -->
+                    <VBox styleClass="totals-box">
+                        <HBox>
+                            <Label maxWidth="Infinity" styleClass="text-muted" text="Subtotal" HBox.hgrow="ALWAYS" />
+                            <Label fx:id="lblSubtotal" styleClass="text-body" text="\$0.00" />
+                        </HBox>
+                        <HBox fx:id="filaIva">
+                            <Label maxWidth="Infinity" styleClass="text-muted" text="IVA (16%)" HBox.hgrow="ALWAYS" />
+                            <Label fx:id="lblIva" styleClass="text-body" text="\$0.00" />
+                        </HBox>
+                        <HBox alignment="CENTER_LEFT">
+                            <Label maxWidth="Infinity" styleClass="text-price-lg" text="Total" HBox.hgrow="ALWAYS" />
+                            <Label fx:id="lblTotal" styleClass="text-price-lg" text="\$0.00" />
+                        </HBox>
+                    </VBox>
+                </VBox>
+                <Region styleClass="ticket-tear" />
             </VBox>
 
-            <Separator>
-                <VBox.margin><Insets top="16" bottom="16"/></VBox.margin>
-            </Separator>
+            <Label fx:id="lblErrorCobro" managed="false" maxWidth="Infinity" styleClass="form-error" visible="false" wrapText="true" />
 
-            <!-- Artículos de la orden: se generan en tiempo de ejecución (ver MenuPOSController) -->
-            <ScrollPane fitToWidth="true" styleClass="kds-scroll" VBox.vgrow="ALWAYS">
-                <VBox fx:id="listaArticulos" styleClass="gap-10"/>
-            </ScrollPane>
-
-            <!-- Totales + botón de pago -->
-            <VBox styleClass="totals-box">
-                <VBox.margin><Insets top="16"/></VBox.margin>
-                <HBox>
-                    <Label text="Subtotal" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="lblSubtotal" text="\$0.00" styleClass="text-body"/>
-                </HBox>
-                <HBox fx:id="filaIva">
-                    <Label text="IVA (16%)" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="lblIva" text="\$0.00" styleClass="text-body"/>
-                </HBox>
-                <Separator/>
-                <HBox>
-                    <Label text="Total" styleClass="text-price-lg" HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="lblTotal" text="\$0.00" styleClass="text-price-lg"/>
-                </HBox>
-                <Label fx:id="lblErrorCobro" styleClass="form-error" wrapText="true" visible="false" managed="false"/>
-                <HBox spacing="10">
-                    <VBox.margin><Insets top="8"/></VBox.margin>
-                    <Button fx:id="btnEnEspera" text="En Espera" graphicTextGap="8" styleClass="btn-outline-accent" onAction="#onPonerEnEspera">
-                        <graphic><FontIcon iconLiteral="mdi2c-clock-outline" iconSize="16" /></graphic>
-                    </Button>
-                    <Button fx:id="btnCobrar" text="Cobrar Cuenta" graphicTextGap="10" maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="btn-accent-block" onAction="#onCobrarCuenta">
-                        <graphic><FontIcon iconLiteral="mdi2c-credit-card-outline" iconSize="18" /></graphic>
-                    </Button>
-                </HBox>
+            <!-- Las acciones quedan fuera del papel: no se imprimen en un ticket -->
+            <HBox spacing="8">
+                <Button fx:id="btnComerAqui" maxWidth="Infinity" onAction="#onComerAqui" text="Comer aquí" HBox.hgrow="ALWAYS" />
+                <Button fx:id="btnParaLlevar" maxWidth="Infinity" onAction="#onParaLlevar" text="Para llevar" HBox.hgrow="ALWAYS" />
+            </HBox>
+            <VBox spacing="8">
+                <Button fx:id="btnCobrar" graphicTextGap="10" maxWidth="Infinity" onAction="#onCobrarCuenta" styleClass="btn-accent-block" text="Cobrar Cuenta">
+                    <graphic><FontIcon iconLiteral="mdi2c-credit-card-outline" iconSize="20" /></graphic>
+                </Button>
+                <Button fx:id="btnEnEspera" graphicTextGap="8" maxWidth="Infinity" onAction="#onPonerEnEspera" styleClass="btn-outline-accent" text="En Espera">
+                    <graphic><FontIcon iconLiteral="mdi2c-clock-outline" iconSize="16" /></graphic>
+                </Button>
             </VBox>
         </VBox>
     </right>

@@ -6,8 +6,8 @@ import java.time.LocalDateTime;
 /** Entidad de persistencia: una fila de la tabla `pagos`. Una orden puede tener varios (división de cuenta). */
 public class Pago {
 
-    private int id;
-    private int ordenId;
+    private String id;
+    private String ordenId;
     private MetodoPago metodoPago;
     private BigDecimal monto;
     private LocalDateTime fechaPago;
@@ -15,7 +15,7 @@ public class Pago {
     public Pago() {
     }
 
-    public Pago(int id, int ordenId, MetodoPago metodoPago, BigDecimal monto, LocalDateTime fechaPago) {
+    public Pago(String id, String ordenId, MetodoPago metodoPago, BigDecimal monto, LocalDateTime fechaPago) {
         this.id = id;
         this.ordenId = ordenId;
         this.metodoPago = metodoPago;
@@ -23,19 +23,19 @@ public class Pago {
         this.fechaPago = fechaPago;
     }
 
-    public int getId() {
+    public String getId() {
         return id;
     }
 
-    public void setId(int id) {
+    public void setId(String id) {
         this.id = id;
     }
 
-    public int getOrdenId() {
+    public String getOrdenId() {
         return ordenId;
     }
 
-    public void setOrdenId(int ordenId) {
+    public void setOrdenId(String ordenId) {
         this.ordenId = ordenId;
     }
 

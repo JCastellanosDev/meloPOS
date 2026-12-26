@@ -80,7 +80,7 @@ public class PagoService {
      * de porcentaje, el panel de autorización de descuento simplemente mostraría 0% -- degradado,
      * no roto.
      */
-    public DatosRecibo obtenerRecibo(int ordenId, int sucursalId) {
+    public DatosRecibo obtenerRecibo(String ordenId, int sucursalId) {
         Orden orden = ordenDAO.obtenerPorId(ordenId).orElseThrow();
         Usuario cajero = usuarioDAO.obtenerPorId(orden.getUsuarioId()).orElse(null);
         Sucursal sucursal = sucursalDAO.obtenerPorId(sucursalId).orElse(null);
@@ -106,7 +106,7 @@ public class PagoService {
      * preparar, ver CLAUDE.md). Si el cajero tiene un turno abierto, la venta se cuenta ahí para el
      * corte de caja; si no (olvidó abrir turno), el cobro no se bloquea -- queda con turno_id null.
      */
-    public boolean registrarPago(int ordenId, MetodoPago metodo, BigDecimal monto, int usuarioId) {
+    public boolean registrarPago(String ordenId, MetodoPago metodo, BigDecimal monto, int usuarioId) {
         return registrarPagos(ordenId, List.of(new PagoACrear(metodo, monto)), usuarioId);
     }
 
@@ -116,7 +116,7 @@ public class PagoService {
      * {@link #registrarPago}. Un monto en cero se omite -- si el cajero solo llenó un campo, esto
      * termina siendo equivalente a un pago único.
      */
-    public boolean registrarPagoDividido(int ordenId, BigDecimal montoEfectivo, BigDecimal montoTarjeta, int usuarioId) {
+    public boolean registrarPagoDividido(String ordenId, BigDecimal montoEfectivo, BigDecimal montoTarjeta, int usuarioId) {
         List<PagoACrear> pagos = new ArrayList<>();
         if (montoEfectivo.signum() > 0) {
             pagos.add(new PagoACrear(MetodoPago.EFECTIVO, montoEfectivo));
@@ -149,7 +149,7 @@ public class PagoService {
      *       que ya se haya cobrado, es que la orden ya no es cobrable en absoluto).</li>
      * </ul>
      */
-    private boolean registrarPagos(int ordenId, List<PagoACrear> pagos, int usuarioId) {
+    private boolean registrarPagos(String ordenId, List<PagoACrear> pagos, int usuarioId) {
         for (PagoACrear pagoACrear : pagos) {
             if (pagoACrear.monto().signum() < 0) {
                 throw new MontoInvalidoException(pagoACrear.monto());
@@ -244,7 +244,7 @@ public class PagoService {
      * subtotal/impuestos, que siguen reflejando lo que realmente se vendió; monto_descuento es el
      * ajuste aplicado al cobro, no una corrección de la venta.
      */
-    public Orden aplicarDescuento(Rol rolAutorizante, int ordenId, TipoDescuento tipo) {
+    public Orden aplicarDescuento(Rol rolAutorizante, String ordenId, TipoDescuento tipo) {
         ControlAcceso.exigirRol(rolAutorizante, "aplicar un descuento", Rol.ADMINISTRADOR);
         Orden orden = ordenDAO.obtenerPorId(ordenId).orElseThrow();
 
@@ -271,7 +271,7 @@ public class PagoService {
      * la misma regla que {@link #aplicarDescuento} (ADMINISTRADOR únicamente) por consistencia, no
      * porque se haya diseñado una política nueva para este caso.
      */
-    public Orden quitarDescuento(Rol rolAutorizante, int ordenId) {
+    public Orden quitarDescuento(Rol rolAutorizante, String ordenId) {
         ControlAcceso.exigirRol(rolAutorizante, "quitar un descuento", Rol.ADMINISTRADOR);
         Orden orden = quitarDescuentoSinAutorizar(ordenId);
         Auditoria.registrar(rolAutorizante, "remoción de descuento", "ordenId=" + ordenId);
@@ -290,11 +290,11 @@ public class PagoService {
      * únicamente); queda documentado aquí para quien lo retome.
      */
     @Deprecated
-    public Orden quitarDescuento(int ordenId) {
+    public Orden quitarDescuento(String ordenId) {
         return quitarDescuentoSinAutorizar(ordenId);
     }
 
-    private Orden quitarDescuentoSinAutorizar(int ordenId) {
+    private Orden quitarDescuentoSinAutorizar(String ordenId) {
         Orden orden = ordenDAO.obtenerPorId(ordenId).orElseThrow();
         if (orden.getTipoDescuento() == null) {
             return orden;
@@ -331,7 +331,7 @@ public class PagoService {
 
     /** Se intentó cobrar una orden que ya está CANCELADA -- no hay nada que cobrar. */
     public static class OrdenCanceladaException extends RuntimeException {
-        public OrdenCanceladaException(int ordenId) {
+        public OrdenCanceladaException(String ordenId) {
             super("No se puede registrar un pago sobre la orden " + ordenId + ": está cancelada.");
         }
     }
@@ -341,7 +341,7 @@ public class PagoService {
      * {@link #estaEnEstadoCobrable}) -- lo más probable es que ya se haya pagado antes.
      */
     public static class OrdenYaFueCobradaException extends RuntimeException {
-        public OrdenYaFueCobradaException(int ordenId, EstadoOrden estadoActual) {
+        public OrdenYaFueCobradaException(String ordenId, EstadoOrden estadoActual) {
             super("No se puede registrar un pago sobre la orden " + ordenId
                     + ": ya fue cobrada (estado actual: " + estadoActual + ").");
         }

@@ -25,6 +25,7 @@ class ControlAccesoTest {
         assertTrue(ControlAcceso.puedeAcceder(Rol.MESERO, Pantalla.PEDIDOS));
         assertTrue(ControlAcceso.puedeAcceder(Rol.MESERO, Pantalla.MENU_PEDIDO));
 
+        assertFalse(ControlAcceso.puedeAcceder(Rol.MESERO, Pantalla.CUENTAS));
         assertFalse(ControlAcceso.puedeAcceder(Rol.MESERO, Pantalla.ORDENES));
         assertFalse(ControlAcceso.puedeAcceder(Rol.MESERO, Pantalla.CAJA));
     }
@@ -33,6 +34,8 @@ class ControlAccesoTest {
     void cajeroPuedeCobrarYAbrirCajaPeroNoEsConfiguracion() {
         assertTrue(ControlAcceso.puedeAcceder(Rol.CAJERO, Pantalla.ORDENES));
         assertTrue(ControlAcceso.puedeAcceder(Rol.CAJERO, Pantalla.CAJA));
+        assertTrue(ControlAcceso.puedeAcceder(Rol.CAJERO, Pantalla.CUENTAS));
+        assertTrue(ControlAcceso.puedeAcceder(Rol.CAJERO, Pantalla.MENU_PEDIDO));
 
         assertFalse(ControlAcceso.puedeAcceder(Rol.CAJERO, Pantalla.AJUSTES));
         assertFalse(ControlAcceso.puedeAcceder(Rol.CAJERO, Pantalla.INVENTARIO));

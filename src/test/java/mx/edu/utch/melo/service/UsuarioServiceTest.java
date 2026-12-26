@@ -284,6 +284,31 @@ class UsuarioServiceTest {
         return usuario;
     }
 
+    @Test
+    void cambiarPinPropioGuardaHashNuevo() {
+        UsuarioDAOFalso dao = new UsuarioDAOFalso();
+        UsuarioService service = new UsuarioService(dao, new ControlIntentosPinDAOFalso());
+        Usuario usuario = new Usuario();
+        usuario.setSucursalId(1);
+        usuario.setRol(Rol.ADMINISTRADOR);
+
+        service.cambiarPinPropio(usuario, "4821");
+
+        assertTrue(PinHasher.verificar("4821", usuario.getPinAcceso()));
+    }
+
+    @Test
+    void cambiarPinPropioRechazaPinDeFabricaYFormatoInvalido() {
+        UsuarioDAOFalso dao = new UsuarioDAOFalso();
+        UsuarioService service = new UsuarioService(dao, new ControlIntentosPinDAOFalso());
+        Usuario usuario = new Usuario();
+        usuario.setSucursalId(1);
+
+        assertThrows(UsuarioService.PinInvalidoException.class, () -> service.cambiarPinPropio(usuario, "0000"));
+        assertThrows(UsuarioService.PinInvalidoException.class, () -> service.cambiarPinPropio(usuario, "12"));
+        assertThrows(UsuarioService.PinInvalidoException.class, () -> service.cambiarPinPropio(usuario, "12a4"));
+    }
+
     private static class UsuarioDAOFalso implements UsuarioDAO {
         final List<Usuario> usuarios = new ArrayList<>();
         Usuario ultimoCreado;

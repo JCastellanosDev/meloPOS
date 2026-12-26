@@ -90,11 +90,11 @@ public class KitchenDisplayController {
     private List<DatosTicket> ultimosDatos = List.of();
     /** Id de la orden ocupando ahora mismo las 2 filas de su columna; null si ninguna. Solo una a
      * la vez, para no complicar el acomodo del resto (ver renderizarTickets). */
-    private Integer ordenAmpliadaId;
+    private String ordenAmpliadaId;
     /** Índices de línea que el cocinero ya tachó como preparados, por orden -- estado visual de
      * esta sesión de KitchenDisplay, no se persiste en base de datos (ver CLAUDE.md: no se pidió
      * un estado de "producto preparado" en el modelo). Se limpia al completar la orden. */
-    private final Map<Integer, Set<Integer>> lineasTachadasPorOrden = new HashMap<>();
+    private final Map<String, Set<Integer>> lineasTachadasPorOrden = new HashMap<>();
 
     public KitchenDisplayController(OrdenDAO ordenDAO, DetalleOrdenDAO detalleOrdenDAO, ProductoDAO productoDAO) {
         this.ordenDAO = ordenDAO;
@@ -183,7 +183,7 @@ public class KitchenDisplayController {
         int columnaAmpliado = -1;
         if (ordenAmpliadaId != null) {
             for (int i = 0; i < pendientes.size(); i++) {
-                if (pendientes.get(i).orden().getId() == ordenAmpliadaId) {
+                if (ordenAmpliadaId.equals(pendientes.get(i).orden().getId())) {
                     ampliado = pendientes.remove(i);
                     columnaAmpliado = i % columnas;
                     break;
@@ -215,7 +215,7 @@ public class KitchenDisplayController {
     }
 
     private void colocarTicket(DatosTicket datoTicket, int columna, int fila, int filasQueOcupa, boolean[][] ocupado) {
-        int ordenId = datoTicket.orden().getId();
+        String ordenId = datoTicket.orden().getId();
         boolean ampliado = filasQueOcupa > 1;
         Set<Integer> lineasTachadas = lineasTachadasPorOrden.getOrDefault(ordenId, Set.of());
 
@@ -238,13 +238,13 @@ public class KitchenDisplayController {
     }
 
     /** Alterna la orden ampliada: si ya era esta, la vuelve a tamaño normal. Solo una a la vez. */
-    private void alternarAmpliada(int ordenId) {
+    private void alternarAmpliada(String ordenId) {
         ordenAmpliadaId = Objects.equals(ordenAmpliadaId, ordenId) ? null : ordenId;
         renderizarTickets(ultimosDatos);
     }
 
     /** Puramente visual (ver lineasTachadasPorOrden) -- no toca la base de datos. */
-    private void alternarTachado(int ordenId, int indiceLinea) {
+    private void alternarTachado(String ordenId, int indiceLinea) {
         Set<Integer> lineas = lineasTachadasPorOrden.computeIfAbsent(ordenId, id -> new HashSet<>());
         if (!lineas.add(indiceLinea)) {
             lineas.remove(indiceLinea);
@@ -252,7 +252,7 @@ public class KitchenDisplayController {
         renderizarTickets(ultimosDatos);
     }
 
-    private void completarPedido(int ordenId) {
+    private void completarPedido(String ordenId) {
         Async.ejecutar(
                 () -> marcarEntregada(ordenId),
                 exito -> {
@@ -272,7 +272,7 @@ public class KitchenDisplayController {
      * todavía no se cobran -- pasan a LISTA, no ENTREGADA, para que sigan visibles con su botón de
      * cobro en DeliveryView (que ya excluye ENTREGADA de "Pedidos Activos") hasta que de verdad se
      * paguen (ver PagoService, que las manda a ENTREGADA al cobrar). */
-    private Boolean marcarEntregada(int ordenId) {
+    private Boolean marcarEntregada(String ordenId) {
         Orden orden = ordenDAO.obtenerPorId(ordenId).orElseThrow();
         EstadoOrden siguiente = switch (orden.getTipoOrden()) {
             case DOMICILIO, PARA_RECOGER -> EstadoOrden.LISTA;

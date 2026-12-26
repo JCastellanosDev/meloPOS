@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane fx:id="raiz" prefHeight="960" prefWidth="1280" stylesheets="@styles.css" xmlns="http://javafx.com/javafx/26"
+            xmlns:fx="http://javafx.com/fxml/1" fx:controller="mx.edu.utch.melo.controller.CuentasController">
+    <left>
+        <fx:include fx:id="sidebar" source="Sidebar.fxml" />
+    </left>
+    <center>
+        <BorderPane>
+            <top>
+                <HBox alignment="CENTER_LEFT" prefHeight="64" styleClass="topbar">
+                    <Label styleClass="topbar-title" text="Cuentas por cobrar" />
+                    <Region HBox.hgrow="ALWAYS" />
+                    <Label fx:id="lblTotalCuentas" styleClass="badge, badge-accent" text="0 cuentas" />
+                    <fx:include fx:id="topbar" source="Topbar.fxml" />
+                </HBox>
+            </top>
+            <center>
+                <ScrollPane fitToWidth="true" styleClass="kds-scroll">
+                    <VBox alignment="TOP_CENTER" styleClass="pad-32">
+                        <VBox fx:id="listaCuentas" maxWidth="900" prefWidth="760" spacing="10" />
+                    </VBox>
+                </ScrollPane>
+            </center>
+        </BorderPane>
+    </center>
+</BorderPane>

@@ -30,6 +30,8 @@ public class UsuarioService {
     private final UsuarioDAO usuarioDAO;
     private final ControlIntentosPinDAO controlIntentosPinDAO;
 
+    private static final String PIN_DE_FABRICA = "0000";
+
     public UsuarioService(UsuarioDAO usuarioDAO, ControlIntentosPinDAO controlIntentosPinDAO) {
         this.usuarioDAO = usuarioDAO;
         this.controlIntentosPinDAO = controlIntentosPinDAO;
@@ -55,6 +57,30 @@ public class UsuarioService {
         Usuario creado = usuarioDAO.crear(usuario);
         Auditoria.registrar(rolSolicitante, "alta de personal", "nombre=\"" + nombre + "\" rolAsignado=" + rol);
         return creado;
+    }
+
+    /** El PIN de fábrica de schema.sql lo conoce cualquiera que vea el repositorio: no debe quedarse en uso. */
+    public boolean esPinDeFabrica(String pin) {
+        return PIN_DE_FABRICA.equals(pin);
+    }
+
+    /**
+     * Cambia el PIN de quien ya inició sesión (por eso no pide rol: es el suyo). Valida aquí y no
+     * en la pantalla para que ningún llamador pueda volver al PIN de fábrica o repetir uno ajeno.
+     */
+    public void cambiarPinPropio(Usuario usuario, String pinNuevo) {
+        if (pinNuevo == null || !pinNuevo.matches("\\d{4,6}")) {
+            throw new PinInvalidoException("El PIN debe tener de 4 a 6 números.");
+        }
+        if (esPinDeFabrica(pinNuevo)) {
+            throw new PinInvalidoException("Elige un PIN distinto a 0000.");
+        }
+        if (existePinEnUso(usuario.getSucursalId(), pinNuevo)) {
+            throw new PinDuplicadoException();
+        }
+        usuario.setPinAcceso(PinHasher.hash(pinNuevo));
+        usuarioDAO.actualizar(usuario);
+        Auditoria.registrar(usuario.getRol(), "cambio de PIN propio", "usuarioId=" + usuario.getId());
     }
 
     /**
@@ -167,6 +193,12 @@ public class UsuarioService {
             }
         }
         return false;
+    }
+
+    public static class PinInvalidoException extends RuntimeException {
+        public PinInvalidoException(String mensaje) {
+            super(mensaje);
+        }
     }
 
     public static class PinDuplicadoException extends RuntimeException {

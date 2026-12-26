@@ -10,7 +10,7 @@ import java.math.BigDecimal;
  */
 public class ModificadorAplicado {
 
-    private int detalleOrdenId;
+    private String detalleOrdenId;
     private int modificadorId;
     private String nombre;
     private BigDecimal precioExtra;
@@ -18,18 +18,18 @@ public class ModificadorAplicado {
     public ModificadorAplicado() {
     }
 
-    public ModificadorAplicado(int detalleOrdenId, int modificadorId, String nombre, BigDecimal precioExtra) {
+    public ModificadorAplicado(String detalleOrdenId, int modificadorId, String nombre, BigDecimal precioExtra) {
         this.detalleOrdenId = detalleOrdenId;
         this.modificadorId = modificadorId;
         this.nombre = nombre;
         this.precioExtra = precioExtra;
     }
 
-    public int getDetalleOrdenId() {
+    public String getDetalleOrdenId() {
         return detalleOrdenId;
     }
 
-    public void setDetalleOrdenId(int detalleOrdenId) {
+    public void setDetalleOrdenId(String detalleOrdenId) {
         this.detalleOrdenId = detalleOrdenId;
     }
 

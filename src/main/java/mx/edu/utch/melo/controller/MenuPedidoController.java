@@ -98,7 +98,7 @@ public class MenuPedidoController {
     private Integer clienteId;
 
     /** Presente solo en modo edición (ver SesionActual.consumirOrdenAEditar); null = pedido nuevo. */
-    private Integer ordenAEditarId;
+    private String ordenAEditarId;
     private boolean modoEdicion;
 
     /** Total ya cobrado/registrado de la orden que se está editando; ZERO en modo creación. */
@@ -148,7 +148,9 @@ public class MenuPedidoController {
 
     /** Se ejecuta en un hilo aparte (ver Async): productos activos, nombre del cliente, costo de envío e IVA, juntos. */
     private DatosIniciales construirDatosIniciales() {
-        List<Producto> productos = productoDAO.obtenerTodosActivos();
+        List<Producto> productos = productoDAO.obtenerPorSucursal(sesion.getSucursalActivaId()).stream()
+                .filter(Producto::isDisponible)
+                .toList();
         Sucursal sucursal = sucursalDAO.obtenerPorId(sesion.getSucursalActivaId()).orElse(null);
         boolean iva = sucursal == null || sucursal.isAplicaIva();
 

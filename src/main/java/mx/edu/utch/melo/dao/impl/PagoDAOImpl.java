@@ -10,17 +10,18 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
-/** Implementación JDBC de {@link PagoDAO}. */
+/** Implementación JDBC de {@link PagoDAO}. Id de tipo UUID (VARCHAR(36), ver db/schema.sql --
+ * Modo Offline), generado en Java antes del INSERT. */
 public class PagoDAOImpl implements PagoDAO {
 
     private static final String SQL_INSERTAR =
-            "INSERT INTO pagos (orden_id, metodo_pago, monto, fecha_pago) VALUES (?, ?, ?, ?)";
+            "INSERT INTO pagos (id, orden_id, metodo_pago, monto, fecha_pago) VALUES (?, ?, ?, ?, ?)";
     private static final String SQL_ACTUALIZAR =
             "UPDATE pagos SET orden_id = ?, metodo_pago = ?, monto = ?, fecha_pago = ? WHERE id = ?";
     private static final String SQL_ELIMINAR = "DELETE FROM pagos WHERE id = ?";
@@ -45,16 +46,18 @@ public class PagoDAOImpl implements PagoDAO {
 
     @Override
     public Pago crear(Pago pago, Connection conexion) {
-        try (PreparedStatement sentencia = conexion.prepareStatement(SQL_INSERTAR, Statement.RETURN_GENERATED_KEYS)) {
+        if (pago.getId() == null) {
+            pago.setId(UUID.randomUUID().toString());
+        }
+        try (PreparedStatement sentencia = conexion.prepareStatement(SQL_INSERTAR)) {
 
-            mapearParametros(sentencia, pago);
+            sentencia.setString(1, pago.getId());
+            sentencia.setString(2, pago.getOrdenId());
+            sentencia.setString(3, pago.getMetodoPago().name());
+            sentencia.setBigDecimal(4, pago.getMonto());
+            sentencia.setTimestamp(5, Timestamp.valueOf(pago.getFechaPago()));
             sentencia.executeUpdate();
 
-            try (ResultSet llaves = sentencia.getGeneratedKeys()) {
-                if (llaves.next()) {
-                    pago.setId(llaves.getInt(1));
-                }
-            }
             return pago;
         } catch (SQLException e) {
             throw new PersistenciaException("No se pudo crear el pago de la orden " + pago.getOrdenId(), e);
@@ -62,11 +65,11 @@ public class PagoDAOImpl implements PagoDAO {
     }
 
     @Override
-    public Optional<Pago> obtenerPorId(Integer id) {
+    public Optional<Pago> obtenerPorId(String id) {
         try (Connection conexion = conexionDB.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(SQL_POR_ID)) {
 
-            sentencia.setInt(1, id);
+            sentencia.setString(1, id);
             try (ResultSet resultado = sentencia.executeQuery()) {
                 return resultado.next() ? Optional.of(mapearFila(resultado)) : Optional.empty();
             }
@@ -92,12 +95,12 @@ public class PagoDAOImpl implements PagoDAO {
     }
 
     @Override
-    public List<Pago> obtenerPorOrden(int ordenId) {
+    public List<Pago> obtenerPorOrden(String ordenId) {
         List<Pago> pagos = new ArrayList<>();
         try (Connection conexion = conexionDB.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(SQL_POR_ORDEN)) {
 
-            sentencia.setInt(1, ordenId);
+            sentencia.setString(1, ordenId);
             try (ResultSet resultado = sentencia.executeQuery()) {
                 while (resultado.next()) {
                     pagos.add(mapearFila(resultado));
@@ -114,8 +117,11 @@ public class PagoDAOImpl implements PagoDAO {
         try (Connection conexion = conexionDB.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(SQL_ACTUALIZAR)) {
 
-            mapearParametros(sentencia, pago);
-            sentencia.setInt(5, pago.getId());
+            sentencia.setString(1, pago.getOrdenId());
+            sentencia.setString(2, pago.getMetodoPago().name());
+            sentencia.setBigDecimal(3, pago.getMonto());
+            sentencia.setTimestamp(4, Timestamp.valueOf(pago.getFechaPago()));
+            sentencia.setString(5, pago.getId());
             return sentencia.executeUpdate() > 0;
         } catch (SQLException e) {
             throw new PersistenciaException("No se pudo actualizar el pago con id " + pago.getId(), e);
@@ -123,28 +129,21 @@ public class PagoDAOImpl implements PagoDAO {
     }
 
     @Override
-    public boolean eliminar(Integer id) {
+    public boolean eliminar(String id) {
         try (Connection conexion = conexionDB.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(SQL_ELIMINAR)) {
 
-            sentencia.setInt(1, id);
+            sentencia.setString(1, id);
             return sentencia.executeUpdate() > 0;
         } catch (SQLException e) {
             throw new PersistenciaException("No se pudo eliminar el pago con id " + id, e);
         }
     }
 
-    private void mapearParametros(PreparedStatement sentencia, Pago pago) throws SQLException {
-        sentencia.setInt(1, pago.getOrdenId());
-        sentencia.setString(2, pago.getMetodoPago().name());
-        sentencia.setBigDecimal(3, pago.getMonto());
-        sentencia.setTimestamp(4, Timestamp.valueOf(pago.getFechaPago()));
-    }
-
     private Pago mapearFila(ResultSet resultado) throws SQLException {
         Pago pago = new Pago();
-        pago.setId(resultado.getInt("id"));
-        pago.setOrdenId(resultado.getInt("orden_id"));
+        pago.setId(resultado.getString("id"));
+        pago.setOrdenId(resultado.getString("orden_id"));
         pago.setMetodoPago(MetodoPago.valueOf(resultado.getString("metodo_pago")));
         pago.setMonto(resultado.getBigDecimal("monto"));
         pago.setFechaPago(resultado.getTimestamp("fecha_pago").toLocalDateTime());

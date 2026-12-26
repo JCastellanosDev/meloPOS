@@ -71,7 +71,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, detalleDAO, productoDAO, new PagoDAOFalso(),
                 usuarioDAO, new TurnoDAOFalso(), sucursalDAO, new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        PagoService.DatosRecibo recibo = service.obtenerRecibo(1, 1);
+        PagoService.DatosRecibo recibo = service.obtenerRecibo("1", 1);
 
         assertEquals("Crepas de Oro", recibo.sucursal().getNombre());
         assertEquals("Cajero Demo", recibo.cajero().getNombre());
@@ -92,7 +92,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, detalleDAO, productoDAO, new PagoDAOFalso(),
                 new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        PagoService.DatosRecibo recibo = service.obtenerRecibo(1, 1);
+        PagoService.DatosRecibo recibo = service.obtenerRecibo("1", 1);
 
         assertEquals("Producto #999", recibo.lineas().get(0).nombre());
     }
@@ -105,7 +105,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(), pagoDAO,
                 new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        boolean resultado = service.registrarPago(1, MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
+        boolean resultado = service.registrarPago("1", MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
 
         assertTrue(resultado);
         assertEquals(MetodoPago.EFECTIVO, pagoDAO.ultimoCreado.getMetodoPago());
@@ -124,7 +124,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(),
                 new PagoDAOFalso(), new UsuarioDAOFalso(), turnoDAO, new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        service.registrarPago(1, MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
+        service.registrarPago("1", MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
 
         assertEquals(77, ordenDAO.orden.getTurnoId());
     }
@@ -140,7 +140,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(),
                 new PagoDAOFalso(), new UsuarioDAOFalso(), turnoDAO, new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        boolean resultado = service.registrarPago(1, MetodoPago.TARJETA, new BigDecimal("371.20"), 9);
+        boolean resultado = service.registrarPago("1", MetodoPago.TARJETA, new BigDecimal("371.20"), 9);
 
         assertTrue(resultado);
         assertNull(ordenDAO.orden.getTurnoId());
@@ -160,7 +160,7 @@ class PagoServiceTest {
                 new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
         assertThrows(RuntimeException.class,
-                () -> service.registrarPago(1, MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9));
+                () -> service.registrarPago("1", MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9));
         assertEquals(EstadoOrden.PENDIENTE, ordenDAO.orden.getEstado());
         assertNull(ordenDAO.orden.getTurnoId());
     }
@@ -177,7 +177,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(),
                 new PagoDAOFalso(), new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        service.registrarPago(1, MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
+        service.registrarPago("1", MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
 
         assertEquals(EstadoOrden.ENTREGADA, ordenDAO.orden.getEstado());
     }
@@ -194,7 +194,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(),
                 new PagoDAOFalso(), new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        service.registrarPago(1, MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
+        service.registrarPago("1", MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
 
         assertEquals(EstadoOrden.ENTREGADA, ordenDAO.orden.getEstado());
     }
@@ -214,7 +214,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(),
                 new PagoDAOFalso(), new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        service.registrarPago(1, MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
+        service.registrarPago("1", MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
 
         assertEquals(EstadoOrden.ENTREGADA, ordenDAO.orden.getEstado());
     }
@@ -229,7 +229,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(),
                 new PagoDAOFalso(), new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        service.registrarPago(1, MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
+        service.registrarPago("1", MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
 
         assertEquals(EstadoOrden.EN_PREPARACION, ordenDAO.orden.getEstado());
     }
@@ -242,7 +242,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(), pagoDAO,
                 new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        boolean resultado = service.registrarPagoDividido(1, new BigDecimal("200.00"), new BigDecimal("171.20"), 9);
+        boolean resultado = service.registrarPagoDividido("1", new BigDecimal("200.00"), new BigDecimal("171.20"), 9);
 
         assertTrue(resultado);
         assertEquals(2, pagoDAO.creados.size());
@@ -261,7 +261,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(), pagoDAO,
                 new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        service.registrarPagoDividido(1, new BigDecimal("371.20"), BigDecimal.ZERO, 9);
+        service.registrarPagoDividido("1", new BigDecimal("371.20"), BigDecimal.ZERO, 9);
 
         assertEquals(1, pagoDAO.creados.size(), "un monto en cero no debe generar un Pago vacío");
         assertEquals(MetodoPago.EFECTIVO, pagoDAO.creados.get(0).getMetodoPago());
@@ -276,7 +276,7 @@ class PagoServiceTest {
                 new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
         assertThrows(PagoService.MontoPagadoNoCoincideException.class,
-                () -> service.registrarPagoDividido(1, new BigDecimal("100.00"), new BigDecimal("100.00"), 9));
+                () -> service.registrarPagoDividido("1", new BigDecimal("100.00"), new BigDecimal("100.00"), 9));
         assertTrue(pagoDAO.creados.isEmpty(), "si la suma no coincide, no debe crear ningún pago");
         assertEquals(EstadoOrden.PENDIENTE, ordenDAO.orden.getEstado());
     }
@@ -292,10 +292,10 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(), pagoDAO,
                 new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        service.aplicarDescuento(Rol.ADMINISTRADOR, 1, TipoDescuento.PROMOCION); // 10% -> total 334.08
+        service.aplicarDescuento(Rol.ADMINISTRADOR, "1", TipoDescuento.PROMOCION); // 10% -> total 334.08
 
         assertThrows(PagoService.MontoPagadoNoCoincideException.class,
-                () -> service.registrarPago(1, MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9));
+                () -> service.registrarPago("1", MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9));
         assertTrue(pagoDAO.creados.isEmpty(), "no debe registrar ningún pago si el monto no coincide con el total ya descontado");
     }
 
@@ -307,8 +307,8 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(), pagoDAO,
                 new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        service.aplicarDescuento(Rol.ADMINISTRADOR, 1, TipoDescuento.PROMOCION); // 10% -> total 334.08
-        boolean resultado = service.registrarPago(1, MetodoPago.EFECTIVO, new BigDecimal("334.08"), 9);
+        service.aplicarDescuento(Rol.ADMINISTRADOR, "1", TipoDescuento.PROMOCION); // 10% -> total 334.08
+        boolean resultado = service.registrarPago("1", MetodoPago.EFECTIVO, new BigDecimal("334.08"), 9);
 
         assertTrue(resultado);
         assertEquals(0, new BigDecimal("334.08").compareTo(pagoDAO.ultimoCreado.getMonto()));
@@ -322,7 +322,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(),
                 new PagoDAOFalso(), new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        Orden actualizada = service.aplicarDescuento(Rol.ADMINISTRADOR, 1, TipoDescuento.PROMOCION); // 10%
+        Orden actualizada = service.aplicarDescuento(Rol.ADMINISTRADOR, "1", TipoDescuento.PROMOCION); // 10%
 
         assertEquals(TipoDescuento.PROMOCION, actualizada.getTipoDescuento());
         assertEquals(0, new BigDecimal("37.12").compareTo(actualizada.getMontoDescuento()));
@@ -336,7 +336,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(),
                 new PagoDAOFalso(), new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        assertThrows(AccesoDenegadoException.class, () -> service.aplicarDescuento(Rol.CAJERO, 1, TipoDescuento.PROMOCION));
+        assertThrows(AccesoDenegadoException.class, () -> service.aplicarDescuento(Rol.CAJERO, "1", TipoDescuento.PROMOCION));
         assertNull(ordenDAO.orden.getTipoDescuento());
     }
 
@@ -347,8 +347,8 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(),
                 new PagoDAOFalso(), new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        service.aplicarDescuento(Rol.ADMINISTRADOR, 1, TipoDescuento.EMPLEADO); // 20% -> total 296.96
-        Orden actualizada = service.aplicarDescuento(Rol.ADMINISTRADOR, 1, TipoDescuento.PROMOCION); // 10% del original
+        service.aplicarDescuento(Rol.ADMINISTRADOR, "1", TipoDescuento.EMPLEADO); // 20% -> total 296.96
+        Orden actualizada = service.aplicarDescuento(Rol.ADMINISTRADOR, "1", TipoDescuento.PROMOCION); // 10% del original
 
         assertEquals(TipoDescuento.PROMOCION, actualizada.getTipoDescuento());
         assertEquals(0, new BigDecimal("37.12").compareTo(actualizada.getMontoDescuento()));
@@ -361,9 +361,9 @@ class PagoServiceTest {
         ordenDAO.orden = ordenDeEjemplo();
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(),
                 new PagoDAOFalso(), new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
-        service.aplicarDescuento(Rol.ADMINISTRADOR, 1, TipoDescuento.EMPLEADO);
+        service.aplicarDescuento(Rol.ADMINISTRADOR, "1", TipoDescuento.EMPLEADO);
 
-        Orden actualizada = service.quitarDescuento(1);
+        Orden actualizada = service.quitarDescuento("1");
 
         assertNull(actualizada.getTipoDescuento());
         assertEquals(0, BigDecimal.ZERO.compareTo(actualizada.getMontoDescuento()));
@@ -377,7 +377,7 @@ class PagoServiceTest {
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(),
                 new PagoDAOFalso(), new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
-        Orden resultado = service.quitarDescuento(1);
+        Orden resultado = service.quitarDescuento("1");
 
         assertEquals(0, new BigDecimal("371.20").compareTo(resultado.getTotal()));
     }
@@ -391,9 +391,9 @@ class PagoServiceTest {
         ordenDAO.orden = ordenDeEjemplo();
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(),
                 new PagoDAOFalso(), new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
-        service.aplicarDescuento(Rol.ADMINISTRADOR, 1, TipoDescuento.EMPLEADO); // 20% -> total 296.96
+        service.aplicarDescuento(Rol.ADMINISTRADOR, "1", TipoDescuento.EMPLEADO); // 20% -> total 296.96
 
-        assertThrows(AccesoDenegadoException.class, () -> service.quitarDescuento(Rol.CAJERO, 1));
+        assertThrows(AccesoDenegadoException.class, () -> service.quitarDescuento(Rol.CAJERO, "1"));
         assertEquals(TipoDescuento.EMPLEADO, ordenDAO.orden.getTipoDescuento(), "el descuento no debe quitarse si el rol no autoriza");
         assertEquals(0, new BigDecimal("296.96").compareTo(ordenDAO.orden.getTotal()));
     }
@@ -404,9 +404,9 @@ class PagoServiceTest {
         ordenDAO.orden = ordenDeEjemplo();
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(),
                 new PagoDAOFalso(), new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
-        service.aplicarDescuento(Rol.ADMINISTRADOR, 1, TipoDescuento.EMPLEADO);
+        service.aplicarDescuento(Rol.ADMINISTRADOR, "1", TipoDescuento.EMPLEADO);
 
-        Orden actualizada = service.quitarDescuento(Rol.ADMINISTRADOR, 1);
+        Orden actualizada = service.quitarDescuento(Rol.ADMINISTRADOR, "1");
 
         assertNull(actualizada.getTipoDescuento());
         assertEquals(0, new BigDecimal("371.20").compareTo(actualizada.getTotal()));
@@ -424,7 +424,7 @@ class PagoServiceTest {
                 new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
         assertThrows(PagoService.MontoInvalidoException.class,
-                () -> service.registrarPago(1, MetodoPago.EFECTIVO, new BigDecimal("-10.00"), 9));
+                () -> service.registrarPago("1", MetodoPago.EFECTIVO, new BigDecimal("-10.00"), 9));
         assertTrue(pagoDAO.creados.isEmpty());
         assertEquals(EstadoOrden.PENDIENTE, ordenDAO.orden.getEstado());
     }
@@ -439,9 +439,9 @@ class PagoServiceTest {
         PagoDAOFalso pagoDAO = new PagoDAOFalso();
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(), pagoDAO,
                 new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
-        service.aplicarDescuento(Rol.ADMINISTRADOR, 1, TipoDescuento.CORTESIA); // 100% -> total 0.00
+        service.aplicarDescuento(Rol.ADMINISTRADOR, "1", TipoDescuento.CORTESIA); // 100% -> total 0.00
 
-        boolean resultado = service.registrarPago(1, MetodoPago.EFECTIVO, BigDecimal.ZERO, 9);
+        boolean resultado = service.registrarPago("1", MetodoPago.EFECTIVO, BigDecimal.ZERO, 9);
 
         assertTrue(resultado);
         assertEquals(EstadoOrden.EN_PREPARACION, ordenDAO.orden.getEstado());
@@ -457,11 +457,11 @@ class PagoServiceTest {
         PagoDAOFalso pagoDAO = new PagoDAOFalso();
         PagoService service = new PagoService(ordenDAO, new DetalleOrdenDAOFalso(), new ProductoDAOFalso(), pagoDAO,
                 new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
-        service.registrarPago(1, MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
+        service.registrarPago("1", MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9);
         assertEquals(1, pagoDAO.creados.size());
 
         assertThrows(PagoService.OrdenYaFueCobradaException.class,
-                () -> service.registrarPago(1, MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9));
+                () -> service.registrarPago("1", MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9));
         assertEquals(1, pagoDAO.creados.size(), "el segundo intento no debe crear un segundo Pago");
     }
 
@@ -475,13 +475,13 @@ class PagoServiceTest {
                 new UsuarioDAOFalso(), new TurnoDAOFalso(), new SucursalDAOFalso(), new DescuentoDAOFalso(), TRANSACCIONADOR_FALSO);
 
         assertThrows(PagoService.OrdenCanceladaException.class,
-                () -> service.registrarPago(1, MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9));
+                () -> service.registrarPago("1", MetodoPago.EFECTIVO, new BigDecimal("371.20"), 9));
         assertTrue(pagoDAO.creados.isEmpty());
     }
 
     private static Orden ordenDeEjemplo() {
         Orden orden = new Orden();
-        orden.setId(1);
+        orden.setId("1");
         orden.setTipoOrden(TipoOrden.COMEDOR);
         orden.setUsuarioId(9);
         orden.setEstado(EstadoOrden.PENDIENTE);
@@ -501,7 +501,7 @@ class PagoServiceTest {
 
     private static DetalleOrden detalleDeEjemplo(int ordenId, int productoId, int cantidad, String precioUnitario) {
         DetalleOrden detalle = new DetalleOrden();
-        detalle.setOrdenId(ordenId);
+        detalle.setOrdenId(String.valueOf(ordenId));
         detalle.setProductoId(productoId);
         detalle.setCantidad(cantidad);
         detalle.setPrecioUnitario(new BigDecimal(precioUnitario));
@@ -529,12 +529,12 @@ class PagoServiceTest {
         }
 
         @Override
-        public Optional<Orden> obtenerPorId(Integer id) {
+        public Optional<Orden> obtenerPorId(String id) {
             return Optional.ofNullable(orden);
         }
 
         @Override
-        public Optional<Orden> obtenerPorId(Integer id, Connection conexion) {
+        public Optional<Orden> obtenerPorId(String id, Connection conexion) {
             return Optional.ofNullable(orden);
         }
 
@@ -555,7 +555,7 @@ class PagoServiceTest {
         }
 
         @Override
-        public boolean eliminar(Integer id) {
+        public boolean eliminar(String id) {
             return true;
         }
 
@@ -575,13 +575,8 @@ class PagoServiceTest {
         }
 
         @Override
-        public int siguienteNumeroOrden(int sucursalId) {
-            return 1;
-        }
-
-        @Override
-        public boolean cancelar(int ordenId, Connection conexion) {
-            if (orden != null && orden.getId() == ordenId) {
+        public boolean cancelar(String ordenId, Connection conexion) {
+            if (orden != null && orden.getId().equals(ordenId)) {
                 orden.setEstado(EstadoOrden.CANCELADA);
                 return true;
             }
@@ -603,7 +598,7 @@ class PagoServiceTest {
         }
 
         @Override
-        public Optional<DetalleOrden> obtenerPorId(Integer id) {
+        public Optional<DetalleOrden> obtenerPorId(String id) {
             return Optional.empty();
         }
 
@@ -618,27 +613,27 @@ class PagoServiceTest {
         }
 
         @Override
-        public boolean eliminar(Integer id) {
+        public boolean eliminar(String id) {
             return true;
         }
 
         @Override
-        public List<DetalleOrden> obtenerPorOrden(int ordenId) {
+        public List<DetalleOrden> obtenerPorOrden(String ordenId) {
             return detalles;
         }
 
         @Override
-        public List<DetalleOrden> obtenerPorOrden(int ordenId, Connection conexion) {
+        public List<DetalleOrden> obtenerPorOrden(String ordenId, Connection conexion) {
             return detalles;
         }
 
         @Override
-        public List<ModificadorAplicado> obtenerModificadores(int detalleOrdenId) {
+        public List<ModificadorAplicado> obtenerModificadores(String detalleOrdenId) {
             return List.of();
         }
 
         @Override
-        public void agregarModificador(int detalleOrdenId, int modificadorId, BigDecimal precioExtra) {
+        public void agregarModificador(String detalleOrdenId, int modificadorId, BigDecimal precioExtra) {
         }
     }
 
@@ -729,7 +724,7 @@ class PagoServiceTest {
         }
 
         @Override
-        public Optional<Pago> obtenerPorId(Integer id) {
+        public Optional<Pago> obtenerPorId(String id) {
             return Optional.empty();
         }
 
@@ -744,12 +739,12 @@ class PagoServiceTest {
         }
 
         @Override
-        public boolean eliminar(Integer id) {
+        public boolean eliminar(String id) {
             return true;
         }
 
         @Override
-        public List<Pago> obtenerPorOrden(int ordenId) {
+        public List<Pago> obtenerPorOrden(String ordenId) {
             return List.of();
         }
     }

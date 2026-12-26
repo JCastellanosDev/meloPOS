@@ -13,6 +13,7 @@ import mx.edu.utch.melo.security.ControlAcceso;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 
@@ -70,6 +71,13 @@ public class SceneManager implements Navigator {
         ventana.show();
     }
 
+    @Override
+    public void cerrarVentanasSecundarias() {
+        List.copyOf(Window.getWindows()).stream()
+                .filter(ventana -> ventana != stage)
+                .forEach(Window::hide);
+    }
+
     /**
      * La ventana que realmente tiene el foco ahora mismo -- puede ser otra ventana emergente ya
      * abierta, no siempre la ventana principal. Bug real: SELECCIONAR_DESCUENTO abierta desde
@@ -96,6 +104,9 @@ public class SceneManager implements Navigator {
     private void validarAcceso(Pantalla pantalla) {
         if (contexto == null) {
             throw new IllegalStateException("SceneManager.setContexto(...) no se llamó antes de navegar.");
+        }
+        if (pantalla == Pantalla.LOGIN) {
+            return;
         }
         Rol rol = contexto.getSesion().getUsuarioActivo().getRol();
         if (!ControlAcceso.puedeAcceder(rol, pantalla)) {

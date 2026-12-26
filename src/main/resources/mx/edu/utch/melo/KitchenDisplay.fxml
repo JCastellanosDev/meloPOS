@@ -11,7 +11,7 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.StackPane?>
-<?import javafx.scene.text.Font?>
+<?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <!--
@@ -25,11 +25,12 @@
 
     <!-- ===== FRANJA DE ESTADO ===== -->
     <top>
-        <HBox alignment="CENTER_LEFT" prefHeight="56" spacing="12" styleClass="kds-status-bar">
+        <VBox>
+        <HBox alignment="CENTER_LEFT" prefHeight="60" spacing="12" styleClass="kds-status-bar">
             <FontIcon iconLiteral="mdi2c-chef-hat" iconSize="22" styleClass="kds-status-icon" />
             <Label styleClass="kds-status-title" text="Pantalla de Cocina" />
             <!-- Insignia: se actualiza en tiempo de ejecución (ver KitchenDisplayController) -->
-            <Label fx:id="lblActivas" styleClass="badge badge-muted" text="0 Activas" />
+            <Label fx:id="lblActivas" styleClass="badge, badge-muted" text="0 Activas" />
             <Region HBox.hgrow="ALWAYS" />
 
             <!-- Densidad de la cuadrícula: cuántos tickets caben a la vista (ver KitchenDisplayController.aplicarColumnas).
@@ -69,11 +70,10 @@
                  que existieran los grupos de densidad/tamaño de texto: con el Region de arriba
                  ya empujando este bloque al borde derecho, ese margen extra sacaba el reloj en
                  vivo fuera del área visible de la franja de estado (ver auditoría UI/UX). -->
-            <Label fx:id="lblClock" styleClass="kds-status-clock" text="00:00">
-            <font>
-               <Font size="18.0" />
-            </font></Label>
+            <Label fx:id="lblClock" styleClass="kds-status-clock" text="00:00"/>
         </HBox>
+        <Region styleClass="ticket-rail" />
+        </VBox>
     </top>
 
     <!-- ===== CENTRO: Tarjetas de órdenes (superficie oscura KDS) ===== -->
@@ -96,7 +96,7 @@
                   visibles, la fila de más (sin rowConstraints propias) se aprieta en vez de
                   habilitar scroll vertical: no se resolvió aquí porque no se pidió explícitamente.
                 -->
-                <GridPane fx:id="contenedorTickets" hgap="0" vgap="0">
+                <GridPane fx:id="contenedorTickets" hgap="10" vgap="12" styleClass="pad-kds">
                     <columnConstraints>
                         <ColumnConstraints percentWidth="25" />
                         <ColumnConstraints percentWidth="25" />

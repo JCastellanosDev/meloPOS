@@ -17,7 +17,10 @@
         <fx:include fx:id="sidebar" source="Sidebar.fxml"/>
     </left>
 
-    <!-- ===== BARRA SUPERIOR ===== -->
+    <!-- ===== CONTENIDO: topbar + centro, a la derecha del sidebar (el sidebar llega de arriba a abajo) ===== -->
+    <center>
+        <BorderPane>
+<!-- ===== BARRA SUPERIOR ===== -->
     <top>
         <HBox prefHeight="64" alignment="CENTER_LEFT" styleClass="topbar">
             <Label text="Pedidos" styleClass="breadcrumb-text"/>
@@ -33,17 +36,17 @@
 
     <!-- ===== CENTRO: Formulario para tomar un pedido ===== -->
     <center>
-        <HBox styleClass="pad-32 gap-24" alignment="TOP_CENTER">
+        <HBox styleClass="pad-32, gap-24" alignment="TOP_CENTER">
 
             <!-- Panel del formulario -->
-            <VBox prefWidth="580" styleClass="card-lg gap-0">
+            <VBox prefWidth="580" styleClass="card-lg, gap-0">
                 <Label text="Nuevo Pedido" styleClass="text-subtitle"/>
                 <Label text="Captura los datos del cliente para tomar su pedido." styleClass="text-muted" wrapText="true">
                     <VBox.margin><Insets top="4" bottom="24"/></VBox.margin>
                 </Label>
 
                 <!-- Teléfono -->
-                <Label text="NÚMERO DE CELULAR" styleClass="text-label-caps"/>
+                <Label text="Número de celular" styleClass="text-label-caps"/>
                 <!-- fx:id agregado (ver auditoría UI/UX): antes ningún campo del formulario tenía
                      señal visual de foco más allá del cursor del TextField. Ver
                      PedidosController.marcarFocoEnWrapper, que alterna input-wrapper-focused. -->
@@ -57,7 +60,7 @@
                 </Label>
 
                 <!-- Nombre -->
-                <Label text="NOMBRE Y APELLIDO" styleClass="text-label-caps"/>
+                <Label text="Nombre y apellido" styleClass="text-label-caps"/>
                 <HBox fx:id="envolturaNombre" alignment="CENTER_LEFT" styleClass="input-wrapper">
                     <VBox.margin><Insets top="6" bottom="20"/></VBox.margin>
                     <FontIcon iconLiteral="mdi2a-account-outline" iconSize="16" styleClass="input-icon"/>
@@ -65,7 +68,7 @@
                 </HBox>
 
                 <!-- Dirección -->
-                <Label text="DIRECCIÓN DE ENTREGA" styleClass="text-label-caps"/>
+                <Label text="Dirección de entrega" styleClass="text-label-caps"/>
                 <HBox alignment="CENTER" spacing="8">
                     <VBox.margin><Insets top="6" bottom="6"/></VBox.margin>
                     <HBox fx:id="envolturaAddress" alignment="CENTER_LEFT" styleClass="input-wrapper" HBox.hgrow="ALWAYS">
@@ -130,9 +133,9 @@
                      de abajo, que solo filtra dentro de los pedidos para recoger ya activos. -->
                 <VBox styleClass="card" spacing="10">
                     <Label styleClass="text-title-sm" text="Buscar Pedido"/>
-                    <Label styleClass="text-muted-sm" text="Por número, sin importar su estatus." wrapText="true"/>
+                    <Label styleClass="text-muted-sm" text="Por folio, sin importar su estatus." wrapText="true"/>
                     <HBox spacing="8">
-                        <TextField fx:id="txtBuscarPedidoGeneral" promptText="Ej. 42" styleClass="search-field"
+                        <TextField fx:id="txtBuscarPedidoGeneral" promptText="Ej. 3F8A" styleClass="search-field"
                                    HBox.hgrow="ALWAYS" onAction="#onBuscarPedidoGeneral"/>
                         <Button styleClass="icon-button" onAction="#onBuscarPedidoGeneral">
                             <graphic><FontIcon iconLiteral="mdi2m-magnify" iconSize="16" /></graphic>
@@ -172,6 +175,8 @@
                 </VBox>
             </VBox>
         </HBox>
+    </center>
+        </BorderPane>
     </center>
 
 </BorderPane>

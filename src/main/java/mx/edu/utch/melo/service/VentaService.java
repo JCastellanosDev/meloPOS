@@ -3,6 +3,7 @@ package mx.edu.utch.melo.service;
 import mx.edu.utch.melo.dao.DetalleOrdenDAO;
 import mx.edu.utch.melo.dao.OrdenDAO;
 import mx.edu.utch.melo.dao.PagoDAO;
+import mx.edu.utch.melo.dao.PersistenciaException;
 import mx.edu.utch.melo.dao.ProductoDAO;
 import mx.edu.utch.melo.db.Transaccionador;
 import mx.edu.utch.melo.model.DetalleOrden;
@@ -12,6 +13,7 @@ import mx.edu.utch.melo.model.Orden;
 import mx.edu.utch.melo.model.Pago;
 import mx.edu.utch.melo.model.Rol;
 import mx.edu.utch.melo.model.TipoOrden;
+import mx.edu.utch.melo.offline.OfflineOrdenQueue;
 import mx.edu.utch.melo.security.Auditoria;
 import mx.edu.utch.melo.security.ControlAcceso;
 import mx.edu.utch.melo.util.Totales;
@@ -20,6 +22,9 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Creación de órdenes: cálculo de totales, armado de la orden y su detalle. Antes vivía
@@ -46,30 +51,47 @@ import java.util.List;
  */
 public class VentaService {
 
+    private static final Logger LOG = Logger.getLogger(VentaService.class.getName());
+
     private final OrdenDAO ordenDAO;
     private final DetalleOrdenDAO detalleOrdenDAO;
     private final ProductoDAO productoDAO;
     private final PagoDAO pagoDAO;
     private final Transaccionador transaccionador;
+    private final OfflineOrdenQueue colaOffline;
 
     public VentaService(OrdenDAO ordenDAO, DetalleOrdenDAO detalleOrdenDAO, ProductoDAO productoDAO,
                          PagoDAO pagoDAO, Transaccionador transaccionador) {
+        this(ordenDAO, detalleOrdenDAO, productoDAO, pagoDAO, transaccionador, new OfflineOrdenQueue());
+    }
+
+    /** Constructor completo (ver Modo Offline): {@code colaOffline} es donde queda encolada una
+     * orden cuando {@link #persistir} no puede escribir en MySQL (ver ese método). El constructor
+     * de 5 parámetros sigue existiendo para no obligar a todo el código/tests ya escrito contra
+     * VentaService a conocer la cola -- construye una real por su cuenta. */
+    public VentaService(OrdenDAO ordenDAO, DetalleOrdenDAO detalleOrdenDAO, ProductoDAO productoDAO,
+                         PagoDAO pagoDAO, Transaccionador transaccionador, OfflineOrdenQueue colaOffline) {
         this.ordenDAO = ordenDAO;
         this.detalleOrdenDAO = detalleOrdenDAO;
         this.productoDAO = productoDAO;
         this.pagoDAO = pagoDAO;
         this.transaccionador = transaccionador;
-    }
-
-    public int siguienteNumeroOrden(int sucursalId) {
-        return ordenDAO.siguienteNumeroOrden(sucursalId);
+        this.colaOffline = colaOffline;
     }
 
     /** Orden para comer en el local: se cobra antes de preparar, por eso queda PENDIENTE (ver PaymentPortalController). */
     public Orden crearOrdenComedor(int usuarioId, List<ItemOrden> items, boolean cobrarIva) {
+        return crearOrdenMostrador(TipoOrden.COMEDOR, usuarioId, items, cobrarIva);
+    }
+
+    /** Comedor y para llevar comparten flujo: se cobran antes de preparar (ver CLAUDE.md). */
+    public Orden crearOrdenMostrador(TipoOrden tipo, int usuarioId, List<ItemOrden> items, boolean cobrarIva) {
+        if (tipo != TipoOrden.COMEDOR && tipo != TipoOrden.PARA_LLEVAR) {
+            throw new IllegalArgumentException("Canal no válido para el mostrador: " + tipo);
+        }
         validarItems(items);
         TotalesOrden totales = calcularTotales(items, cobrarIva, BigDecimal.ZERO);
-        Orden orden = nuevaOrden(TipoOrden.COMEDOR, usuarioId, null, EstadoOrden.PENDIENTE,
+        Orden orden = nuevaOrden(tipo, usuarioId, null, EstadoOrden.PENDIENTE,
                 totales, null, BigDecimal.ZERO);
         return persistir(orden, items);
     }
@@ -116,6 +138,11 @@ public class VentaService {
     private Orden nuevaOrden(TipoOrden tipo, int usuarioId, Integer clienteId, EstadoOrden estado,
                               TotalesOrden totales, BigDecimal distanciaKm, BigDecimal costoEnvio) {
         Orden orden = new Orden();
+        // Se genera aquí, no en el DAO (ver Modo Offline): así la orden ya tiene un id estable
+        // incluso si MySQL no está disponible y persistir() la termina encolando localmente en
+        // vez de insertarla -- el Controller que llama a crearOrdenComedor/crearOrdenDomicilio
+        // recibe el mismo tipo de resultado utilizable en los dos casos.
+        orden.setId(UUID.randomUUID().toString());
         orden.setTipoOrden(tipo);
         orden.setMesaId(null);
         orden.setUsuarioId(usuarioId);
@@ -140,7 +167,7 @@ public class VentaService {
      * transacción) -- el envío (costoEnvio/distanciaKm) no se toca: ya se fijó al crear la orden
      * (ver CLAUDE.md, domicilios) y agregar comida no cambia la ruta ni la distancia.
      */
-    public Orden agregarArticulos(int ordenId, List<ItemOrden> nuevosItems, boolean cobrarIva) {
+    public Orden agregarArticulos(String ordenId, List<ItemOrden> nuevosItems, boolean cobrarIva) {
         if (nuevosItems.isEmpty()) {
             throw new IllegalArgumentException("No se puede agregar una lista de artículos vacía.");
         }
@@ -171,7 +198,29 @@ public class VentaService {
         });
     }
 
+    /**
+     * Crea la orden + su detalle en una sola transacción (ver Javadoc de la clase). Modo Offline:
+     * si MySQL no responde, {@code transaccionador.ejecutarEnTransaccion} termina lanzando
+     * {@link PersistenciaException} (ver ConexionDB#ejecutarEnTransaccion -- es la señal específica
+     * de "falla de conexión/persistencia", distinta de una regla de negocio como
+     * {@link StockInsuficienteException}, que es su propio RuntimeException y por eso nunca cae en
+     * este catch). En vez de perder la venta, la orden ya armada (con su UUID ya asignado, ver
+     * {@link #nuevaOrden}) se encola localmente (ver {@link OfflineOrdenQueue}) y se regresa igual
+     * al Controller -- el mesero/cajero puede seguir operando, {@code OrdenSincronizadorService} la
+     * reintenta más tarde (ver {@link #reintentarPersistencia}).
+     */
     private Orden persistir(Orden orden, List<ItemOrden> items) {
+        try {
+            return persistirEnMySql(orden, items);
+        } catch (PersistenciaException fallaDeConexion) {
+            LOG.log(Level.WARNING, "No se pudo guardar la orden " + orden.getId()
+                    + " en MySQL -- se encola localmente para sincronizar después.", fallaDeConexion);
+            colaOffline.encolar(orden, items);
+            return orden;
+        }
+    }
+
+    private Orden persistirEnMySql(Orden orden, List<ItemOrden> items) {
         return transaccionador.ejecutarEnTransaccion(conexion -> {
             Orden creada = ordenDAO.crear(orden, conexion);
             for (ItemOrden item : items) {
@@ -186,6 +235,19 @@ public class VentaService {
             }
             return creada;
         });
+    }
+
+    /**
+     * Reintenta insertar en MySQL una orden que quedó encolada offline (ver {@link OfflineOrdenQueue},
+     * llamado por {@code OrdenSincronizadorService} cada 30s) -- pasa por el MISMO camino
+     * transaccional que una orden creada en línea ({@link #persistirEnMySql}), incluyendo el
+     * descuento de stock: una orden offline nunca descontó stock en MySQL (no había conexión al
+     * crearse), así que ese descuento se aplica hasta ahora, en el momento real de la sincronización.
+     * Deja que {@link PersistenciaException} se propague tal cual si MySQL sigue sin responder --
+     * el sincronizador decide qué hacer con eso (reintentar en el siguiente ciclo, no reventar).
+     */
+    public Orden reintentarPersistencia(Orden orden, List<ItemOrden> items) {
+        return persistirEnMySql(orden, items);
     }
 
     /**
@@ -240,7 +302,7 @@ public class VentaService {
      * @throws CancelacionInvalidaException si la orden existe pero su estado actual no permite
      *         cancelar (ya {@code PAGADA}, {@code ENTREGADA} o {@code CANCELADA}).
      */
-    public Orden cancelarOrden(Rol rolSolicitante, int ordenId) {
+    public Orden cancelarOrden(Rol rolSolicitante, String ordenId) {
         ControlAcceso.exigirRol(rolSolicitante, "cancelar una orden",
                 Rol.MESERO, Rol.CAJERO, Rol.ADMINISTRADOR);
         // Lectura fuera de la transacción a propósito, mismo patrón que el chequeo de turno abierto
@@ -288,7 +350,7 @@ public class VentaService {
 
     /** Se lanza al intentar cancelar una orden que no existe. */
     public static class OrdenNoEncontradaException extends RuntimeException {
-        public OrdenNoEncontradaException(int ordenId) {
+        public OrdenNoEncontradaException(String ordenId) {
             super("No existe una orden con id " + ordenId + ".");
         }
     }
@@ -300,7 +362,7 @@ public class VentaService {
      * COMEDOR/PARA_LLEVAR, porque ambos casos pueden estar en {@code EN_PREPARACION}.
      */
     public static class OrdenYaPagadaException extends RuntimeException {
-        public OrdenYaPagadaException(int ordenId) {
+        public OrdenYaPagadaException(String ordenId) {
             super("No se puede cancelar la orden " + ordenId + ": ya tiene un pago registrado "
                     + "(cancelar una venta ya cobrada requiere un flujo de reembolso, no implementado).");
         }
@@ -313,7 +375,7 @@ public class VentaService {
      * Javadoc de {@link #cancelarOrden}).
      */
     public static class CancelacionInvalidaException extends RuntimeException {
-        public CancelacionInvalidaException(int ordenId, EstadoOrden estadoActual) {
+        public CancelacionInvalidaException(String ordenId, EstadoOrden estadoActual) {
             super("No se puede cancelar la orden " + ordenId + ": su estado actual es " + estadoActual
                     + " (solo se puede cancelar desde PENDIENTE, EN_PREPARACION o LISTA).");
         }

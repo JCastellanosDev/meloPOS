@@ -321,18 +321,20 @@ class VentaPagoInventarioFlujoTest {
 
         @Override
         public Orden crear(Orden orden, Connection conexion) {
-            orden.setId(siguienteId++);
+            if (orden.getId() == null) {
+                orden.setId(String.valueOf(siguienteId++));
+            }
             this.ultimoCreado = orden;
             return orden;
         }
 
         @Override
-        public Optional<Orden> obtenerPorId(Integer id) {
-            return Optional.ofNullable(ultimoCreado).filter(o -> o.getId() == id);
+        public Optional<Orden> obtenerPorId(String id) {
+            return Optional.ofNullable(ultimoCreado).filter(o -> o.getId().equals(id));
         }
 
         @Override
-        public Optional<Orden> obtenerPorId(Integer id, Connection conexion) {
+        public Optional<Orden> obtenerPorId(String id, Connection conexion) {
             return obtenerPorId(id);
         }
 
@@ -353,7 +355,7 @@ class VentaPagoInventarioFlujoTest {
         }
 
         @Override
-        public boolean eliminar(Integer id) {
+        public boolean eliminar(String id) {
             return true;
         }
 
@@ -372,15 +374,10 @@ class VentaPagoInventarioFlujoTest {
             return List.of();
         }
 
-        @Override
-        public int siguienteNumeroOrden(int sucursalId) {
-            return siguienteId;
-        }
-
         /** Simula el UPDATE atómico real (ver OrdenDAO.cancelar): solo cancela desde un estado válido. */
         @Override
-        public boolean cancelar(int ordenId, Connection conexion) {
-            if (ultimoCreado == null || ultimoCreado.getId() != ordenId) {
+        public boolean cancelar(String ordenId, Connection conexion) {
+            if (ultimoCreado == null || !ultimoCreado.getId().equals(ordenId)) {
                 return false;
             }
             EstadoOrden estado = ultimoCreado.getEstado();
@@ -404,13 +401,13 @@ class VentaPagoInventarioFlujoTest {
 
         @Override
         public DetalleOrden crear(DetalleOrden detalle, Connection conexion) {
-            detalle.setId(creados.size() + 1);
+            detalle.setId(String.valueOf(creados.size() + 1));
             creados.add(detalle);
             return detalle;
         }
 
         @Override
-        public Optional<DetalleOrden> obtenerPorId(Integer id) {
+        public Optional<DetalleOrden> obtenerPorId(String id) {
             return Optional.empty();
         }
 
@@ -425,27 +422,27 @@ class VentaPagoInventarioFlujoTest {
         }
 
         @Override
-        public boolean eliminar(Integer id) {
+        public boolean eliminar(String id) {
             return true;
         }
 
         @Override
-        public List<DetalleOrden> obtenerPorOrden(int ordenId) {
+        public List<DetalleOrden> obtenerPorOrden(String ordenId) {
             return List.copyOf(creados);
         }
 
         @Override
-        public List<DetalleOrden> obtenerPorOrden(int ordenId, Connection conexion) {
+        public List<DetalleOrden> obtenerPorOrden(String ordenId, Connection conexion) {
             return List.copyOf(creados);
         }
 
         @Override
-        public List<ModificadorAplicado> obtenerModificadores(int detalleOrdenId) {
+        public List<ModificadorAplicado> obtenerModificadores(String detalleOrdenId) {
             return List.of();
         }
 
         @Override
-        public void agregarModificador(int detalleOrdenId, int modificadorId, BigDecimal precioExtra) {
+        public void agregarModificador(String detalleOrdenId, int modificadorId, BigDecimal precioExtra) {
         }
     }
 
@@ -532,13 +529,13 @@ class VentaPagoInventarioFlujoTest {
 
         @Override
         public Pago crear(Pago pago, Connection conexion) {
-            pago.setId(creados.size() + 1);
+            pago.setId(String.valueOf(creados.size() + 1));
             creados.add(pago);
             return pago;
         }
 
         @Override
-        public Optional<Pago> obtenerPorId(Integer id) {
+        public Optional<Pago> obtenerPorId(String id) {
             return Optional.empty();
         }
 
@@ -553,13 +550,13 @@ class VentaPagoInventarioFlujoTest {
         }
 
         @Override
-        public boolean eliminar(Integer id) {
+        public boolean eliminar(String id) {
             return true;
         }
 
         @Override
-        public List<Pago> obtenerPorOrden(int ordenId) {
-            return creados.stream().filter(p -> p.getOrdenId() == ordenId).toList();
+        public List<Pago> obtenerPorOrden(String ordenId) {
+            return creados.stream().filter(p -> p.getOrdenId().equals(ordenId)).toList();
         }
     }
 

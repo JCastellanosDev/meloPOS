@@ -13,20 +13,22 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
-/** Implementación JDBC de {@link OrdenDAO}. */
+/** Implementación JDBC de {@link OrdenDAO}. Id de tipo UUID (VARCHAR(36), ver db/schema.sql --
+ * Modo Offline): se genera en Java antes del INSERT, no lo asigna MySQL, así que una orden se
+ * puede crear localmente sin que haya conexión (ver mx.edu.utch.melo.offline). */
 public class OrdenDAOImpl implements OrdenDAO {
 
     private static final String SQL_INSERTAR =
-            "INSERT INTO ordenes (tipo_orden, mesa_id, usuario_id, cliente_id, turno_id, estado, subtotal, "
+            "INSERT INTO ordenes (id, tipo_orden, mesa_id, usuario_id, cliente_id, turno_id, estado, subtotal, "
                     + "impuestos, distancia_km, costo_envio, tipo_descuento, monto_descuento, total, fecha_creacion) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
     private static final String SQL_ACTUALIZAR =
             "UPDATE ordenes SET tipo_orden = ?, mesa_id = ?, usuario_id = ?, cliente_id = ?, turno_id = ?, "
                     + "estado = ?, subtotal = ?, impuestos = ?, distancia_km = ?, costo_envio = ?, "
@@ -41,6 +43,7 @@ public class OrdenDAOImpl implements OrdenDAO {
             "SELECT id, tipo_orden, mesa_id, usuario_id, cliente_id, turno_id, estado, subtotal, impuestos, "
                     + "distancia_km, costo_envio, tipo_descuento, monto_descuento, total, fecha_creacion FROM ordenes";
     private static final String SQL_POR_ID = SQL_BASE + " WHERE id = ?";
+    private static final String SQL_POR_FOLIO = SQL_BASE + " WHERE id LIKE ? ORDER BY fecha_creacion DESC";
     private static final String SQL_POR_ESTADO = SQL_BASE + " WHERE estado = ?";
     private static final String SQL_ACTIVAS_POR_MESA =
             SQL_BASE + " WHERE mesa_id = ? AND estado NOT IN ('PAGADA', 'CANCELADA')";
@@ -50,10 +53,6 @@ public class OrdenDAOImpl implements OrdenDAO {
     // se quedaba mostrándose para siempre en "Pedidos Activos" (ver DeliveryController).
     private static final String SQL_ACTIVAS_POR_TIPO =
             SQL_BASE + " WHERE tipo_orden = ? AND estado NOT IN ('PAGADA', 'CANCELADA', 'ENTREGADA')";
-    // ordenes no guarda sucursal_id propio (ver CLAUDE.md): se llega a ella vía usuario_id, mismo patrón que ReporteDAOImpl.
-    private static final String SQL_SIGUIENTE_NUMERO =
-            "SELECT COALESCE(MAX(o.id), 0) + 1 AS siguiente FROM ordenes o "
-                    + "INNER JOIN usuarios u ON u.id = o.usuario_id WHERE u.sucursal_id = ?";
 
     private final ConexionDB conexionDB;
 
@@ -72,29 +71,28 @@ public class OrdenDAOImpl implements OrdenDAO {
 
     @Override
     public Orden crear(Orden orden, Connection conexion) {
-        try (PreparedStatement sentencia = conexion.prepareStatement(SQL_INSERTAR, Statement.RETURN_GENERATED_KEYS)) {
+        if (orden.getId() == null) {
+            orden.setId(UUID.randomUUID().toString());
+        }
+        try (PreparedStatement sentencia = conexion.prepareStatement(SQL_INSERTAR)) {
 
-            sentencia.setString(1, orden.getTipoOrden().name());
-            mapearEnteroNulo(sentencia, 2, orden.getMesaId());
-            sentencia.setInt(3, orden.getUsuarioId());
-            mapearEnteroNulo(sentencia, 4, orden.getClienteId());
-            mapearEnteroNulo(sentencia, 5, orden.getTurnoId());
-            sentencia.setString(6, orden.getEstado().name());
-            sentencia.setBigDecimal(7, orden.getSubtotal());
-            sentencia.setBigDecimal(8, orden.getImpuestos());
-            mapearDecimalNulo(sentencia, 9, orden.getDistanciaKm());
-            sentencia.setBigDecimal(10, orden.getCostoEnvio());
-            mapearTipoDescuentoNulo(sentencia, 11, orden.getTipoDescuento());
-            sentencia.setBigDecimal(12, orden.getMontoDescuento());
-            sentencia.setBigDecimal(13, orden.getTotal());
-            sentencia.setTimestamp(14, Timestamp.valueOf(orden.getFechaCreacion()));
+            sentencia.setString(1, orden.getId());
+            sentencia.setString(2, orden.getTipoOrden().name());
+            mapearEnteroNulo(sentencia, 3, orden.getMesaId());
+            sentencia.setInt(4, orden.getUsuarioId());
+            mapearEnteroNulo(sentencia, 5, orden.getClienteId());
+            mapearEnteroNulo(sentencia, 6, orden.getTurnoId());
+            sentencia.setString(7, orden.getEstado().name());
+            sentencia.setBigDecimal(8, orden.getSubtotal());
+            sentencia.setBigDecimal(9, orden.getImpuestos());
+            mapearDecimalNulo(sentencia, 10, orden.getDistanciaKm());
+            sentencia.setBigDecimal(11, orden.getCostoEnvio());
+            mapearTipoDescuentoNulo(sentencia, 12, orden.getTipoDescuento());
+            sentencia.setBigDecimal(13, orden.getMontoDescuento());
+            sentencia.setBigDecimal(14, orden.getTotal());
+            sentencia.setTimestamp(15, Timestamp.valueOf(orden.getFechaCreacion()));
             sentencia.executeUpdate();
 
-            try (ResultSet llaves = sentencia.getGeneratedKeys()) {
-                if (llaves.next()) {
-                    orden.setId(llaves.getInt(1));
-                }
-            }
             return orden;
         } catch (SQLException e) {
             throw new PersistenciaException("No se pudo crear la orden", e);
@@ -102,7 +100,7 @@ public class OrdenDAOImpl implements OrdenDAO {
     }
 
     @Override
-    public Optional<Orden> obtenerPorId(Integer id) {
+    public Optional<Orden> obtenerPorId(String id) {
         try (Connection conexion = conexionDB.obtenerConexion()) {
             return obtenerPorId(id, conexion);
         } catch (SQLException e) {
@@ -111,10 +109,10 @@ public class OrdenDAOImpl implements OrdenDAO {
     }
 
     @Override
-    public Optional<Orden> obtenerPorId(Integer id, Connection conexion) {
+    public Optional<Orden> obtenerPorId(String id, Connection conexion) {
         try (PreparedStatement sentencia = conexion.prepareStatement(SQL_POR_ID)) {
 
-            sentencia.setInt(1, id);
+            sentencia.setString(1, id);
             try (ResultSet resultado = sentencia.executeQuery()) {
                 return resultado.next() ? Optional.of(mapearFila(resultado)) : Optional.empty();
             }
@@ -126,6 +124,24 @@ public class OrdenDAOImpl implements OrdenDAO {
     @Override
     public List<Orden> obtenerTodos() {
         return ejecutarConsultaLista(SQL_BASE);
+    }
+
+    @Override
+    public List<Orden> buscarPorFolio(String folio) {
+        List<Orden> ordenes = new ArrayList<>();
+        try (Connection conexion = conexionDB.obtenerConexion();
+             PreparedStatement sentencia = conexion.prepareStatement(SQL_POR_FOLIO)) {
+
+            sentencia.setString(1, folio + "%");
+            try (ResultSet resultado = sentencia.executeQuery()) {
+                while (resultado.next()) {
+                    ordenes.add(mapearFila(resultado));
+                }
+            }
+        } catch (SQLException e) {
+            throw new PersistenciaException("No se pudo buscar la orden por folio", e);
+        }
+        return ordenes;
     }
 
     @Override
@@ -183,21 +199,6 @@ public class OrdenDAOImpl implements OrdenDAO {
     }
 
     @Override
-    public int siguienteNumeroOrden(int sucursalId) {
-        try (Connection conexion = conexionDB.obtenerConexion();
-             PreparedStatement sentencia = conexion.prepareStatement(SQL_SIGUIENTE_NUMERO)) {
-
-            sentencia.setInt(1, sucursalId);
-            try (ResultSet resultado = sentencia.executeQuery()) {
-                resultado.next();
-                return resultado.getInt("siguiente");
-            }
-        } catch (SQLException e) {
-            throw new PersistenciaException("No se pudo calcular el siguiente número de orden de la sucursal " + sucursalId, e);
-        }
-    }
-
-    @Override
     public boolean actualizar(Orden orden) {
         try (Connection conexion = conexionDB.obtenerConexion()) {
             return actualizar(orden, conexion);
@@ -223,7 +224,7 @@ public class OrdenDAOImpl implements OrdenDAO {
             mapearTipoDescuentoNulo(sentencia, 11, orden.getTipoDescuento());
             sentencia.setBigDecimal(12, orden.getMontoDescuento());
             sentencia.setBigDecimal(13, orden.getTotal());
-            sentencia.setInt(14, orden.getId());
+            sentencia.setString(14, orden.getId());
             return sentencia.executeUpdate() > 0;
         } catch (SQLException e) {
             throw new PersistenciaException("No se pudo actualizar la orden con id " + orden.getId(), e);
@@ -231,11 +232,11 @@ public class OrdenDAOImpl implements OrdenDAO {
     }
 
     @Override
-    public boolean eliminar(Integer id) {
+    public boolean eliminar(String id) {
         try (Connection conexion = conexionDB.obtenerConexion();
              PreparedStatement sentencia = conexion.prepareStatement(SQL_ELIMINAR)) {
 
-            sentencia.setInt(1, id);
+            sentencia.setString(1, id);
             return sentencia.executeUpdate() > 0;
         } catch (SQLException e) {
             throw new PersistenciaException("No se pudo eliminar la orden con id " + id, e);
@@ -243,10 +244,10 @@ public class OrdenDAOImpl implements OrdenDAO {
     }
 
     @Override
-    public boolean cancelar(int ordenId, Connection conexion) {
+    public boolean cancelar(String ordenId, Connection conexion) {
         try (PreparedStatement sentencia = conexion.prepareStatement(SQL_CANCELAR)) {
 
-            sentencia.setInt(1, ordenId);
+            sentencia.setString(1, ordenId);
             return sentencia.executeUpdate() > 0;
         } catch (SQLException e) {
             throw new PersistenciaException("No se pudo cancelar la orden " + ordenId, e);
@@ -299,7 +300,7 @@ public class OrdenDAOImpl implements OrdenDAO {
 
     private Orden mapearFila(ResultSet resultado) throws SQLException {
         Orden orden = new Orden();
-        orden.setId(resultado.getInt("id"));
+        orden.setId(resultado.getString("id"));
         orden.setTipoOrden(TipoOrden.valueOf(resultado.getString("tipo_orden")));
         orden.setMesaId(leerEnteroNulo(resultado, "mesa_id"));
         orden.setUsuarioId(resultado.getInt("usuario_id"));

@@ -172,6 +172,11 @@ class FxmlSmokeTest {
     }
 
     @Test
+    void clientesCarga() {
+        assertPantallaCarga("Clientes.fxml");
+    }
+
+    @Test
     void inventarioCarga() {
         assertPantallaCarga("Inventario.fxml");
     }
@@ -189,6 +194,16 @@ class FxmlSmokeTest {
     @Test
     void cambiarUsuarioCarga() {
         assertPantallaCarga("CambiarUsuario.fxml");
+    }
+
+    @Test
+    void loginCarga() {
+        assertPantallaCarga("Login.fxml");
+    }
+
+    @Test
+    void cuentasCarga() {
+        assertPantallaCarga("Cuentas.fxml");
     }
 
     private void assertPantallaCarga(String fxml) {

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.geometry.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="mx.edu.utch.melo.controller.ClienteController"
+            prefWidth="1280" prefHeight="960"
+            stylesheets="@styles.css">
+
+    <!-- ===== MENÚ LATERAL ===== -->
+    <left>
+        <fx:include fx:id="sidebar" source="Sidebar.fxml"/>
+    </left>
+
+    <!-- ===== CONTENIDO: topbar + centro, a la derecha del sidebar (el sidebar llega de arriba a abajo) ===== -->
+    <center>
+        <BorderPane>
+<!-- ===== BARRA SUPERIOR ===== -->
+    <top>
+        <HBox prefHeight="64" alignment="CENTER_LEFT" styleClass="topbar">
+            <Label text="Clientes" styleClass="topbar-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <fx:include fx:id="topbar" source="Topbar.fxml"/>
+        </HBox>
+    </top>
+
+    <!-- ===== CENTRO ===== -->
+    <center>
+        <ScrollPane fitToWidth="true" styleClass="kds-scroll">
+            <VBox styleClass="pad-32, gap-16" alignment="TOP_CENTER">
+                <VBox prefWidth="700" maxWidth="900" styleClass="gap-12">
+
+                    <HBox alignment="CENTER_LEFT" spacing="12">
+                        <Label text="Clientes de la cadena" styleClass="text-subtitle"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="btnExportarSeleccionados" text="Exportar seleccionados" onAction="#onExportarSeleccionados" styleClass="btn-outline">
+                            <graphic><FontIcon iconLiteral="mdi2f-file-export" iconSize="16"/></graphic>
+                        </Button>
+                        <Button fx:id="btnExportarTodos" text="Exportar todos" onAction="#onExportarTodos" styleClass="btn-primary">
+                            <graphic><FontIcon iconLiteral="mdi2f-file-export" iconSize="16"/></graphic>
+                        </Button>
+                    </HBox>
+
+                    <Label fx:id="lblError" styleClass="form-error" wrapText="true" visible="false" managed="false"/>
+                    <Label fx:id="lblExito" styleClass="form-success" wrapText="true" visible="false" managed="false"/>
+
+                    <!-- Contenedor dinámico: se llena en tiempo de ejecución (ver ClienteController) -->
+                    <VBox fx:id="listaClientes" spacing="10"/>
+                </VBox>
+            </VBox>
+        </ScrollPane>
+    </center>
+        </BorderPane>
+    </center>
+
+</BorderPane>

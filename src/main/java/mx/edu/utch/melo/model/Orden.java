@@ -27,7 +27,7 @@ import java.time.LocalDateTime;
  */
 public class Orden {
 
-    private int id;
+    private String id;
     private TipoOrden tipoOrden;
     private Integer mesaId;
     private int usuarioId;
@@ -46,7 +46,7 @@ public class Orden {
     public Orden() {
     }
 
-    public Orden(int id, TipoOrden tipoOrden, Integer mesaId, int usuarioId, Integer clienteId, Integer turnoId,
+    public Orden(String id, TipoOrden tipoOrden, Integer mesaId, int usuarioId, Integer clienteId, Integer turnoId,
                  EstadoOrden estado, BigDecimal subtotal, BigDecimal impuestos, BigDecimal distanciaKm,
                  BigDecimal costoEnvio, TipoDescuento tipoDescuento, BigDecimal montoDescuento, BigDecimal total,
                  LocalDateTime fechaCreacion) {
@@ -67,11 +67,11 @@ public class Orden {
         this.fechaCreacion = fechaCreacion;
     }
 
-    public int getId() {
+    public String getId() {
         return id;
     }
 
-    public void setId(int id) {
+    public void setId(String id) {
         this.id = id;
     }
 

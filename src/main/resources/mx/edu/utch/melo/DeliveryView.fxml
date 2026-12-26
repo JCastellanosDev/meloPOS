@@ -21,7 +21,10 @@
         <fx:include fx:id="sidebar" source="Sidebar.fxml" />
     </left>
 
-    <!-- ===== BARRA SUPERIOR ===== -->
+    <!-- ===== CONTENIDO: topbar + centro, a la derecha del sidebar (el sidebar llega de arriba a abajo) ===== -->
+    <center>
+        <BorderPane>
+<!-- ===== BARRA SUPERIOR ===== -->
     <top>
         <HBox alignment="CENTER_LEFT" prefHeight="64" styleClass="topbar">
             <Label styleClass="topbar-title" text="Domicilios" />
@@ -76,6 +79,8 @@
                 </VBox>
             </children>
         </StackPane>
+    </center>
+        </BorderPane>
     </center>
 
 </BorderPane>

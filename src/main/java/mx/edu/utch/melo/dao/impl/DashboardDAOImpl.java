@@ -28,17 +28,21 @@ import java.util.List;
  */
 public class DashboardDAOImpl implements DashboardDAO {
 
+    /** Una venta es lo que ya se cobró: una cuenta pendiente o un domicilio sin pagar todavía no es ingreso. */
+    private static final String ORDEN_COBRADA =
+            "o.estado <> 'CANCELADA' AND EXISTS (SELECT 1 FROM pagos cobro WHERE cobro.orden_id = o.id) ";
+
     private static final String SQL_RESUMEN_VENTAS =
             "SELECT COALESCE(SUM(o.total), 0) AS total, COUNT(*) AS numero_ordenes, "
                     + "COALESCE(AVG(o.total), 0) AS ticket_promedio "
                     + "FROM ordenes o INNER JOIN usuarios u ON u.id = o.usuario_id "
-                    + "WHERE u.sucursal_id = ? AND o.estado <> 'CANCELADA' "
+                    + "WHERE u.sucursal_id = ? AND " + ORDEN_COBRADA + ""
                     + "AND DATE(o.fecha_creacion) BETWEEN ? AND ?";
 
     private static final String SQL_VENTAS_POR_HORA =
             "SELECT HOUR(o.fecha_creacion) AS hora, SUM(o.total) AS total "
                     + "FROM ordenes o INNER JOIN usuarios u ON u.id = o.usuario_id "
-                    + "WHERE u.sucursal_id = ? AND o.estado <> 'CANCELADA' "
+                    + "WHERE u.sucursal_id = ? AND " + ORDEN_COBRADA + ""
                     + "AND DATE(o.fecha_creacion) BETWEEN ? AND ? "
                     + "GROUP BY HOUR(o.fecha_creacion) ORDER BY hora";
 
@@ -48,7 +52,7 @@ public class DashboardDAOImpl implements DashboardDAO {
                     + "INNER JOIN ordenes o ON o.id = d.orden_id "
                     + "INNER JOIN usuarios u ON u.id = o.usuario_id "
                     + "INNER JOIN productos p ON p.id = d.producto_id "
-                    + "WHERE u.sucursal_id = ? AND o.estado <> 'CANCELADA' "
+                    + "WHERE u.sucursal_id = ? AND " + ORDEN_COBRADA + ""
                     + "AND DATE(o.fecha_creacion) BETWEEN ? AND ? "
                     + "GROUP BY p.id, p.nombre ";
     private static final String SQL_PRODUCTOS_MAS_VENDIDOS = SQL_PRODUCTOS_BASE + "ORDER BY cantidad DESC LIMIT ?";
@@ -61,7 +65,7 @@ public class DashboardDAOImpl implements DashboardDAO {
                     + "INNER JOIN usuarios u ON u.id = o.usuario_id "
                     + "INNER JOIN productos p ON p.id = d.producto_id "
                     + "INNER JOIN categorias c ON c.id = p.categoria_id "
-                    + "WHERE u.sucursal_id = ? AND o.estado <> 'CANCELADA' "
+                    + "WHERE u.sucursal_id = ? AND " + ORDEN_COBRADA + ""
                     + "AND DATE(o.fecha_creacion) BETWEEN ? AND ? "
                     + "GROUP BY c.id, c.nombre ORDER BY unidades DESC LIMIT ?";
 
@@ -70,14 +74,14 @@ public class DashboardDAOImpl implements DashboardDAO {
                     + "FROM pagos p "
                     + "INNER JOIN ordenes o ON o.id = p.orden_id "
                     + "INNER JOIN usuarios u ON u.id = o.usuario_id "
-                    + "WHERE u.sucursal_id = ? AND o.estado <> 'CANCELADA' "
+                    + "WHERE u.sucursal_id = ? AND " + ORDEN_COBRADA + ""
                     + "AND DATE(o.fecha_creacion) BETWEEN ? AND ? "
                     + "GROUP BY p.metodo_pago";
 
     private static final String SQL_VENTAS_POR_EMPLEADO =
             "SELECT u.nombre AS empleado, COUNT(*) AS numero_ordenes, SUM(o.total) AS total "
                     + "FROM ordenes o INNER JOIN usuarios u ON u.id = o.usuario_id "
-                    + "WHERE u.sucursal_id = ? AND o.estado <> 'CANCELADA' "
+                    + "WHERE u.sucursal_id = ? AND " + ORDEN_COBRADA + ""
                     + "AND DATE(o.fecha_creacion) BETWEEN ? AND ? "
                     + "GROUP BY u.id, u.nombre ORDER BY total DESC";
 
@@ -87,7 +91,7 @@ public class DashboardDAOImpl implements DashboardDAO {
             "SELECT p.id AS id, p.nombre AS nombre, p.precio AS precio "
                     + "FROM productos p "
                     + "LEFT JOIN detalle_orden d ON d.producto_id = p.id "
-                    + "LEFT JOIN ordenes o ON o.id = d.orden_id AND o.estado <> 'CANCELADA' "
+                    + "LEFT JOIN ordenes o ON o.id = d.orden_id AND " + ORDEN_COBRADA + ""
                     + "AND DATE(o.fecha_creacion) BETWEEN ? AND ? "
                     + "WHERE p.sucursal_id = ? AND p.disponible = TRUE "
                     + "GROUP BY p.id, p.nombre, p.precio "
@@ -100,7 +104,7 @@ public class DashboardDAOImpl implements DashboardDAO {
             "SELECT c.nombre AS cliente, COUNT(*) AS numero_ordenes, COALESCE(SUM(o.total), 0) AS total_gastado "
                     + "FROM ordenes o INNER JOIN usuarios u ON u.id = o.usuario_id "
                     + "INNER JOIN clientes c ON c.id = o.cliente_id "
-                    + "WHERE u.sucursal_id = ? AND o.estado <> 'CANCELADA' "
+                    + "WHERE u.sucursal_id = ? AND " + ORDEN_COBRADA + ""
                     + "AND DATE(o.fecha_creacion) BETWEEN ? AND ? "
                     + "GROUP BY c.id, c.nombre HAVING COUNT(*) > 1 ORDER BY numero_ordenes DESC";
 
@@ -110,7 +114,7 @@ public class DashboardDAOImpl implements DashboardDAO {
                     + "COALESCE(AVG(o.costo_envio), 0) AS costo_envio_promedio, "
                     + "COALESCE(SUM(o.total), 0) AS ingresos_totales "
                     + "FROM ordenes o INNER JOIN usuarios u ON u.id = o.usuario_id "
-                    + "WHERE u.sucursal_id = ? AND o.tipo_orden = 'DOMICILIO' AND o.estado <> 'CANCELADA' "
+                    + "WHERE u.sucursal_id = ? AND o.tipo_orden = 'DOMICILIO' AND " + ORDEN_COBRADA + ""
                     + "AND DATE(o.fecha_creacion) BETWEEN ? AND ?";
 
     private final ConexionDB conexionDB;

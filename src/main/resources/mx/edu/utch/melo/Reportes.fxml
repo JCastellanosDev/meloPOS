@@ -18,7 +18,10 @@
         <fx:include fx:id="sidebar" source="Sidebar.fxml"/>
     </left>
 
-    <!-- ===== BARRA SUPERIOR ===== -->
+    <!-- ===== CONTENIDO: topbar + centro, a la derecha del sidebar (el sidebar llega de arriba a abajo) ===== -->
+    <center>
+        <BorderPane>
+<!-- ===== BARRA SUPERIOR ===== -->
     <top>
         <HBox prefHeight="64" alignment="CENTER_LEFT" styleClass="topbar">
             <Label text="Reportes" styleClass="topbar-title"/>
@@ -30,7 +33,7 @@
     <!-- ===== CENTRO ===== -->
     <center>
         <ScrollPane fitToWidth="true" styleClass="kds-scroll">
-            <VBox styleClass="pad-32 gap-24">
+            <VBox styleClass="pad-32, gap-24">
 
                 <!-- Selector de periodo -->
                 <HBox alignment="CENTER_LEFT" spacing="12" styleClass="card">
@@ -39,7 +42,7 @@
                     <Label text="Hasta" styleClass="text-label-caps"/>
                     <DatePicker fx:id="fechaHasta"/>
                     <Region HBox.hgrow="ALWAYS"/>
-                    <Button fx:id="btnGenerar" text="Generar" graphicTextGap="8" styleClass="btn-accent" onAction="#onGenerar">
+                    <Button fx:id="btnGenerar" text="Generar" graphicTextGap="8" styleClass="btn-primary" onAction="#onGenerar">
                         <graphic><FontIcon iconLiteral="mdi2c-chart-line" iconSize="16" /></graphic>
                     </Button>
                 </HBox>
@@ -47,7 +50,7 @@
                 <Label fx:id="lblError" styleClass="form-error" wrapText="true" visible="false" managed="false"/>
 
                 <!-- Ventas por periodo -->
-                <VBox styleClass="card-lg gap-12">
+                <VBox styleClass="card-lg, gap-12">
                     <Label text="Ventas por Periodo" styleClass="text-subtitle"/>
                     <BarChart fx:id="graficoVentas" legendVisible="false" prefHeight="320" animated="false">
                         <xAxis>
@@ -60,7 +63,7 @@
                 </VBox>
 
                 <!-- Platillos más vendidos -->
-                <VBox styleClass="card-lg gap-12">
+                <VBox styleClass="card-lg, gap-12">
                     <Label text="Platillos Más Vendidos" styleClass="text-subtitle"/>
                     <!-- Contenedor dinámico: se llena en tiempo de ejecución (ver ReportesController) -->
                     <VBox fx:id="listaPlatillos" spacing="8"/>
@@ -179,6 +182,8 @@
 
             </VBox>
         </ScrollPane>
+    </center>
+        </BorderPane>
     </center>
 
 </BorderPane>

@@ -1,17 +1,19 @@
 package mx.edu.utch.melo.view;
 
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import mx.edu.utch.melo.model.Orden;
+import mx.edu.utch.melo.util.Folio;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.time.Duration;
@@ -51,7 +53,7 @@ public final class TicketFactory {
         long minutos = Duration.between(orden.getFechaCreacion(), LocalDateTime.now()).toMinutes();
         Estilo estilo = elegirEstilo(minutos);
 
-        Label numero = new Label(String.valueOf(orden.getId()));
+        Label numero = new Label(Folio.corto(orden.getId()));
         numero.getStyleClass().add("ticket-order-number");
 
         // Icono + minutos comparten la misma clase de color (estilo.claseTiempo) para que la
@@ -63,10 +65,13 @@ public final class TicketFactory {
         HBox pildoraTiempo = new HBox(4, iconoTiempo, tiempo);
         pildoraTiempo.setAlignment(Pos.CENTER);
         pildoraTiempo.getStyleClass().addAll("ticket-time-pill", estilo.clasePill);
+        tiempo.setMinWidth(Region.USE_PREF_SIZE);
+        pildoraTiempo.setMinWidth(Region.USE_PREF_SIZE);
 
-        Button btnAmpliar = new Button(ampliado ? "Reducir" : "Ampliar");
+        // Solo ícono: con 12 comandas a la vista el texto dejaba sin lugar a los minutos, que importan más.
+        Button btnAmpliar = new Button();
         btnAmpliar.setGraphic(new FontIcon(ampliado ? "mdi2a-arrow-collapse" : "mdi2a-arrow-expand"));
-        btnAmpliar.setGraphicTextGap(6);
+        btnAmpliar.setTooltip(new Tooltip(ampliado ? "Reducir" : "Ampliar"));
         btnAmpliar.getStyleClass().add("ticket-expand-btn");
         btnAmpliar.setOnAction(e -> onAmpliar.run());
 
@@ -124,11 +129,12 @@ public final class TicketFactory {
         scrollItems.getStyleClass().addAll("kds-scroll", "ticket-items-scroll");
         VBox.setVgrow(scrollItems, Priority.ALWAYS);
 
-        Button btnCompletar = new Button("✓  Completar Pedido");
+        Button btnCompletar = new Button("Completar Pedido");
+        btnCompletar.setGraphic(new FontIcon("mdi2c-check"));
+        btnCompletar.setGraphicTextGap(8);
         btnCompletar.setMaxWidth(Double.MAX_VALUE);
         btnCompletar.getStyleClass().add(estilo.claseBoton);
         btnCompletar.setOnAction(e -> onCompletar.run());
-        VBox.setMargin(btnCompletar, new Insets(8, 0, 0, 0));
 
         VBox ticket = new VBox(encabezado, meta, separador, scrollItems, btnCompletar);
         ticket.getStyleClass().add(estilo.claseTicket);

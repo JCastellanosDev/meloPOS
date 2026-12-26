@@ -19,6 +19,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ProductoServiceTest {
 
     @Test
+    void soloAdministradorEditaInventario() {
+        ProductoService service = new ProductoService(new ProductoDAOFalso());
+        Producto producto = new Producto();
+
+        assertThrows(mx.edu.utch.melo.security.AccesoDenegadoException.class, () -> service.actualizarInventario(
+                Rol.CAJERO, producto, new BigDecimal("10.00"), 5, 1, true));
+    }
+
+    @Test
+    void inventarioRechazaValoresNegativos() {
+        ProductoService service = new ProductoService(new ProductoDAOFalso());
+        Producto producto = new Producto();
+
+        assertThrows(IllegalArgumentException.class, () -> service.actualizarInventario(
+                Rol.ADMINISTRADOR, producto, new BigDecimal("10.00"), -1, 1, true));
+    }
+
+    @Test
     void crearAplicaValoresPorDefectoSensatos() {
         ProductoDAOFalso dao = new ProductoDAOFalso();
         ProductoService service = new ProductoService(dao);

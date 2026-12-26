@@ -11,6 +11,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -25,9 +26,13 @@ import mx.edu.utch.melo.nav.Navigator;
 import mx.edu.utch.melo.nav.Pantalla;
 import mx.edu.utch.melo.security.PinBloqueadoException;
 import mx.edu.utch.melo.service.PagoService;
+import mx.edu.utch.melo.service.TurnoService;
 import mx.edu.utch.melo.service.UsuarioService;
 import mx.edu.utch.melo.sesion.SesionActual;
 import mx.edu.utch.melo.util.Dinero;
+import mx.edu.utch.melo.view.Dialogos;
+import mx.edu.utch.melo.view.TicketImpresion;
+import mx.edu.utch.melo.util.Folio;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -41,6 +46,9 @@ import java.util.Map;
  * MenuPOSController.onCobrarCuenta), así que aquí es la única pantalla que lo sigue mostrando.
  */
 public class PaymentPortalController {
+
+    private static final java.util.logging.Logger LOG =
+            java.util.logging.Logger.getLogger(PaymentPortalController.class.getName());
 
     @FXML
     private BorderPane raiz;
@@ -123,6 +131,10 @@ public class PaymentPortalController {
     private Button btnConfirmarPago;
 
     private final PagoService pagoService;
+    private final TurnoService turnoService;
+
+    @FXML
+    private Label lblAvisoTurno;
     private final UsuarioService usuarioService;
     private final SesionActual sesion;
     private final Navigator navigator;
@@ -144,9 +156,10 @@ public class PaymentPortalController {
     /** Categoría que se está autorizando ahora mismo (ver panelAutorizacion); null si no hay ninguna en curso. */
     private TipoDescuento descuentoPendienteAutorizar;
 
-    public PaymentPortalController(PagoService pagoService, UsuarioService usuarioService, SesionActual sesion,
-                                    Navigator navigator) {
+    public PaymentPortalController(PagoService pagoService, UsuarioService usuarioService, TurnoService turnoService,
+                                    SesionActual sesion, Navigator navigator) {
         this.pagoService = pagoService;
+        this.turnoService = turnoService;
         this.usuarioService = usuarioService;
         this.sesion = sesion;
         this.navigator = navigator;
@@ -158,7 +171,7 @@ public class PaymentPortalController {
         habilitarCapturaPorTeclado();
         habilitarRecogerDescuentoAlRegresarElFoco();
 
-        Integer ordenId = sesion.getOrdenEnProceso().orElse(null);
+        String ordenId = sesion.getOrdenEnProceso().orElse(null);
         if (ordenId == null) {
             mostrarSinOrden();
             return;
@@ -241,13 +254,26 @@ public class PaymentPortalController {
         lblNumeroOrden.setText("Sin una orden activa");
     }
 
-    private void cargarOrden(int ordenId) {
+    /** Sin turno abierto el cobro sigue, pero queda fuera del corte de caja: el cajero debe saberlo. */
+    private void avisarSiNoHayTurno() {
+        Async.ejecutar(
+                () -> turnoService.obtenerTurnoAbierto(sesion.getUsuarioActivo().getId()).isEmpty(),
+                sinTurno -> {
+                    lblAvisoTurno.setVisible(sinTurno);
+                    lblAvisoTurno.setManaged(sinTurno);
+                },
+                error -> LOG.log(java.util.logging.Level.WARNING, "No se pudo revisar el turno abierto", error)
+        );
+    }
+
+    private void cargarOrden(String ordenId) {
+        avisarSiNoHayTurno();
         Async.ejecutar(
                 () -> pagoService.obtenerRecibo(ordenId, sesion.getSucursalActivaId()),
                 datos -> {
                     this.ordenActiva = datos.orden();
                     this.configuracionesDescuento = datos.configuracionesDescuento();
-                    lblNumeroOrden.setText("Orden #" + datos.orden().getId());
+                    lblNumeroOrden.setText("Orden #" + Folio.corto(datos.orden().getId()));
                     renderizarTicket(datos.lineas());
                     // Precarga "Recibido" con el total para el caso común de pago exacto en efectivo
                     // (mismo mecanismo que el botón "Exacto", ver onMontoRapido); solo afecta el
@@ -265,10 +291,12 @@ public class PaymentPortalController {
             Label lblNombre = new Label(linea.cantidad() + "×  " + linea.nombre());
             lblNombre.getStyleClass().add("text-body");
             lblNombre.setWrapText(true);
+            lblNombre.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(lblNombre, Priority.ALWAYS);
 
             Label lblMonto = new Label(Dinero.formatear(linea.monto()));
             lblMonto.getStyleClass().add("text-price");
+            lblMonto.setMinWidth(Region.USE_PREF_SIZE);
 
             HBox fila = new HBox(8, lblNombre, lblMonto);
             fila.setAlignment(Pos.TOP_LEFT);
@@ -379,7 +407,7 @@ public class PaymentPortalController {
     }
 
     private void aplicarDescuentoAutorizado(TipoDescuento tipo, Rol rolAutorizante) {
-        int ordenId = ordenActiva.getId();
+        String ordenId = ordenActiva.getId();
         Async.ejecutar(
                 () -> pagoService.aplicarDescuento(rolAutorizante, ordenId, tipo),
                 ordenActualizada -> {
@@ -534,15 +562,18 @@ public class PaymentPortalController {
         }
         ocultarErrorPago();
         btnConfirmarPago.setDisable(true);
-        int ordenId = ordenActiva.getId();
+        String ordenId = ordenActiva.getId();
         int usuarioId = sesion.getUsuarioActivo().getId();
 
         if (modoPago == ModoPago.UNICO) {
             MetodoPago metodo = metodoSeleccionado;
             BigDecimal montoTotal = ordenActiva.getTotal();
+            BigDecimal cambio = metodo == MetodoPago.EFECTIVO
+                    ? entradaRecibido.valor().subtract(montoTotal).max(BigDecimal.ZERO)
+                    : BigDecimal.ZERO;
             Async.ejecutar(
                     () -> pagoService.registrarPago(ordenId, metodo, montoTotal, usuarioId),
-                    exito -> confirmarYCerrar(),
+                    exito -> confirmarYCerrar(ordenId, cambio),
                     error -> fallarConfirmacion()
             );
         } else {
@@ -550,14 +581,31 @@ public class PaymentPortalController {
             BigDecimal montoTarjeta = entradaTarjetaDividido.valor();
             Async.ejecutar(
                     () -> pagoService.registrarPagoDividido(ordenId, montoEfectivo, montoTarjeta, usuarioId),
-                    exito -> confirmarYCerrar(),
+                    exito -> confirmarYCerrar(ordenId, BigDecimal.ZERO),
                     error -> fallarConfirmacion()
             );
         }
     }
 
-    private void confirmarYCerrar() {
+    /** El pago ya quedó guardado: un problema con el ticket no debe parecer un cobro fallido. */
+    private void confirmarYCerrar(String ordenId, BigDecimal cambio) {
         sesion.setOrdenEnProceso(null);
+        Async.ejecutar(
+                () -> pagoService.obtenerRecibo(ordenId, sesion.getSucursalActivaId()),
+                datos -> ofrecerTicket(datos, cambio),
+                error -> {
+                    LOG.log(java.util.logging.Level.WARNING, "No se pudo armar el ticket impreso", error);
+                    cerrarVentana();
+                }
+        );
+    }
+
+    private void ofrecerTicket(PagoService.DatosRecibo datos, BigDecimal cambio) {
+        String detalle = cambio.signum() > 0 ? "Cambio: " + Dinero.formatear(cambio) : "Pago completo.";
+        if (Dialogos.confirmar("Pago registrado", detalle, "Imprimir ticket")
+                && !TicketImpresion.imprimir(TicketImpresion.crear(datos, cambio))) {
+            Dialogos.aviso("No se imprimió", "El pago sí quedó guardado. Revisa la impresora de esta computadora.");
+        }
         cerrarVentana();
     }
 

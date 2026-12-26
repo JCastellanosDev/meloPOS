@@ -13,7 +13,7 @@
 <VBox fx:id="raiz" xmlns="http://javafx.com/javafx/21"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="mx.edu.utch.melo.controller.SeleccionarDescuentoController"
-      prefWidth="300" alignment="TOP_CENTER" styleClass="pad-32 gap-8"
+      prefWidth="300" alignment="TOP_CENTER" styleClass="pad-32, gap-8"
       stylesheets="@styles.css">
 
     <FontIcon iconLiteral="mdi2s-sale" iconSize="32" styleClass="text-icon-lg-accent">

@@ -16,7 +16,10 @@
         <fx:include fx:id="sidebar" source="Sidebar.fxml"/>
     </left>
 
-    <!-- ===== BARRA SUPERIOR ===== -->
+    <!-- ===== CONTENIDO: topbar + centro, a la derecha del sidebar (el sidebar llega de arriba a abajo) ===== -->
+    <center>
+        <BorderPane>
+<!-- ===== BARRA SUPERIOR ===== -->
     <top>
         <HBox prefHeight="64" alignment="CENTER_LEFT" styleClass="topbar">
             <Label text="Caja" styleClass="topbar-title"/>
@@ -28,7 +31,7 @@
     <!-- ===== CENTRO ===== -->
     <center>
         <VBox alignment="TOP_CENTER" styleClass="pad-32">
-            <VBox prefWidth="520" styleClass="card-lg gap-0">
+            <VBox prefWidth="520" maxWidth="520" styleClass="card-lg, gap-0">
 
                 <HBox spacing="8" alignment="CENTER_LEFT">
                     <FontIcon iconLiteral="mdi2c-cash-register" iconSize="20" styleClass="text-icon-accent"/>
@@ -40,7 +43,7 @@
 
                 <!-- ===== PANEL 1: sin turno abierto ===== -->
                 <VBox fx:id="panelApertura" spacing="6">
-                    <Label text="MONTO INICIAL DE CAJA" styleClass="text-label-caps"/>
+                    <Label text="Monto inicial de caja" styleClass="text-label-caps"/>
                     <HBox alignment="CENTER_LEFT" styleClass="input-wrapper">
                         <VBox.margin><Insets top="6" bottom="4"/></VBox.margin>
                         <FontIcon iconLiteral="mdi2c-cash" iconSize="16" styleClass="input-icon"/>
@@ -58,41 +61,41 @@
                 <!-- ===== PANEL 2: turno abierto (resumen en vivo + cierre) ===== -->
                 <VBox fx:id="panelTurnoAbierto" spacing="0" visible="false" managed="false">
 
-                    <VBox styleClass="totals-box gap-12">
+                    <VBox styleClass="totals-box, gap-12">
                         <HBox>
-                            <Label text="Abierto desde" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label maxWidth="Infinity" text="Abierto desde" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblFechaApertura" text="—" styleClass="text-body"/>
                         </HBox>
                         <HBox>
-                            <Label text="Fondo inicial" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label maxWidth="Infinity" text="Fondo inicial" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblMontoApertura" text="—" styleClass="text-body"/>
                         </HBox>
                         <Separator/>
                         <HBox>
-                            <Label text="Ventas totales" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label maxWidth="Infinity" text="Ventas totales" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblVentasTotales" text="—" styleClass="text-body-strong"/>
                         </HBox>
                         <HBox>
-                            <Label text="Efectivo" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label maxWidth="Infinity" text="Efectivo" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblTotalEfectivo" text="—" styleClass="text-body"/>
                         </HBox>
                         <HBox>
-                            <Label text="Tarjeta" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label maxWidth="Infinity" text="Tarjeta" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblTotalTarjeta" text="—" styleClass="text-body"/>
                         </HBox>
                         <HBox>
-                            <Label text="Transferencia" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label maxWidth="Infinity" text="Transferencia" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblTotalTransferencia" text="—" styleClass="text-body"/>
                         </HBox>
                         <HBox>
-                            <Label text="Órdenes cobradas" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label maxWidth="Infinity" text="Órdenes cobradas" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblNumeroOrdenes" text="—" styleClass="text-body"/>
                         </HBox>
                     </VBox>
 
                     <Separator styleClass="pad-16"/>
 
-                    <Label text="CERRAR TURNO" styleClass="text-label-caps"/>
+                    <Label text="Cerrar turno" styleClass="text-label-caps"/>
                     <Label text="Cuenta el efectivo físico en caja y captúralo aquí para cuadrar el turno." styleClass="text-muted-lighter" wrapText="true">
                         <VBox.margin><Insets top="4" bottom="8"/></VBox.margin>
                     </Label>
@@ -112,22 +115,22 @@
                 <!-- ===== PANEL 3: resultado del cierre ===== -->
                 <VBox fx:id="panelCierre" spacing="12" visible="false" managed="false">
                     <Label text="Turno cerrado correctamente." styleClass="form-success" wrapText="true"/>
-                    <VBox styleClass="totals-box gap-12">
+                    <VBox styleClass="totals-box, gap-12">
                         <HBox>
-                            <Label text="Ventas totales" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label maxWidth="Infinity" text="Ventas totales" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblCierreVentas" text="—" styleClass="text-body"/>
                         </HBox>
                         <HBox>
-                            <Label text="Esperado en caja" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label maxWidth="Infinity" text="Esperado en caja" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblCierreEsperado" text="—" styleClass="text-body"/>
                         </HBox>
                         <HBox>
-                            <Label text="Contado" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label maxWidth="Infinity" text="Contado" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblCierreContado" text="—" styleClass="text-body"/>
                         </HBox>
                         <Separator/>
                         <HBox>
-                            <Label text="Diferencia" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label maxWidth="Infinity" text="Diferencia" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblCierreDiferencia" text="—" styleClass="text-price-lg"/>
                         </HBox>
                     </VBox>
@@ -139,6 +142,8 @@
 
             </VBox>
         </VBox>
+    </center>
+        </BorderPane>
     </center>
 
 </BorderPane>

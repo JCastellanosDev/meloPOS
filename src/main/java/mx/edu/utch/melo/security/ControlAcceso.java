@@ -16,7 +16,7 @@ import java.util.Set;
  *
  * <pre>
  * MESERO         -> toma pedidos, domicilios (CLAUDE.md: "domicilios ... desde Mesero/Cajero")
- * CAJERO         -> cobra cuentas, corte de caja, domicilios
+ * CAJERO         -> cobra cuentas pendientes, corte de caja, domicilios (captura y cobro)
  * COCINA         -> Kitchen Display
  * ADMINISTRADOR  -> todas las pantallas
  * </pre>
@@ -58,7 +58,8 @@ public final class ControlAcceso {
 
         mapa.put(Rol.CAJERO, EnumSet.of(
                 Pantalla.DASHBOARD, Pantalla.CAMBIAR_USUARIO,
-                Pantalla.MENU, Pantalla.ORDENES, Pantalla.CAJA, Pantalla.DOMICILIO, Pantalla.SELECCIONAR_DESCUENTO));
+                Pantalla.MENU, Pantalla.ORDENES, Pantalla.CUENTAS, Pantalla.CAJA, Pantalla.DOMICILIO,
+                Pantalla.PEDIDOS, Pantalla.MENU_PEDIDO, Pantalla.SELECCIONAR_DESCUENTO));
 
         mapa.put(Rol.COCINA, EnumSet.of(
                 Pantalla.DASHBOARD, Pantalla.CAMBIAR_USUARIO,

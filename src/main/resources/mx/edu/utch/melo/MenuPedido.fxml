@@ -41,60 +41,63 @@
 
     <!-- ===== DERECHA: Panel del pedido ===== -->
     <right>
-        <VBox prefWidth="320" styleClass="order-panel">
+        <VBox prefWidth="340" styleClass="order-panel">
 
-            <!-- Encabezado -->
-            <Label text="Pedido a Domicilio" styleClass="text-title-sm">
-                <VBox.margin><Insets bottom="16"/></VBox.margin>
-            </Label>
+            <Region styleClass="ticket-rail"/>
 
-            <Separator>
-                <VBox.margin><Insets bottom="16"/></VBox.margin>
-            </Separator>
+            <VBox styleClass="ticket-hoja" VBox.vgrow="ALWAYS">
+                <VBox styleClass="ticket-paper" VBox.vgrow="ALWAYS">
+                    <Label text="Pedido a domicilio" styleClass="ticket-folio"/>
 
-            <!--
-              Solo visible en modo edición (ver MenuPedidoController.modoEdicion): lo que ya
-              traía el pedido antes de abrir esta ventana, de solo lectura; lo nuevo se agrega
-              en listaArticulos, abajo.
-            -->
-            <VBox fx:id="seccionArticulosExistentes" spacing="6" visible="false" managed="false">
-                <Label text="Ya en el pedido" styleClass="text-label-caps"/>
-                <VBox fx:id="listaArticulosExistentes" spacing="4"/>
-                <Separator>
-                    <VBox.margin><Insets top="12"/></VBox.margin>
-                </Separator>
+                    <Separator>
+                        <VBox.margin><Insets top="12" bottom="12"/></VBox.margin>
+                    </Separator>
+
+                    <!--
+                      Solo visible en modo edición (ver MenuPedidoController.modoEdicion): lo que ya
+                      traía el pedido antes de abrir esta ventana, de solo lectura; lo nuevo se agrega
+                      en listaArticulos, abajo.
+                    -->
+                    <VBox fx:id="seccionArticulosExistentes" spacing="6" visible="false" managed="false">
+                        <Label text="Ya en el pedido" styleClass="text-label-caps"/>
+                        <VBox fx:id="listaArticulosExistentes" spacing="4"/>
+                        <Separator>
+                            <VBox.margin><Insets top="12" bottom="12"/></VBox.margin>
+                        </Separator>
+                    </VBox>
+
+                    <!-- Artículos del pedido: se generan en tiempo de ejecución (ver MenuPedidoController).
+                         Con scroll propio: un pedido largo no debe empujar los totales fuera de la ventana. -->
+                    <ScrollPane fitToWidth="true" styleClass="kds-scroll" VBox.vgrow="ALWAYS">
+                        <VBox fx:id="listaArticulos" styleClass="gap-10"/>
+                    </ScrollPane>
+
+                    <VBox styleClass="totals-box">
+                        <HBox>
+                            <Label maxWidth="Infinity" text="Subtotal" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="lblSubtotal" text="\$0.00" styleClass="text-body"/>
+                        </HBox>
+                        <HBox>
+                            <Label maxWidth="Infinity" text="IVA (16%)" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="lblIva" text="\$0.00" styleClass="text-body"/>
+                        </HBox>
+                        <HBox>
+                            <Label maxWidth="Infinity" text="Envío" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="lblEnvio" text="Sin ubicar" styleClass="text-body"/>
+                        </HBox>
+                        <HBox alignment="CENTER_LEFT">
+                            <Label maxWidth="Infinity" fx:id="lblTotalTexto" text="Total" styleClass="text-price-lg" HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="lblTotal" text="\$0.00" styleClass="text-price-lg"/>
+                        </HBox>
+                    </VBox>
+                </VBox>
+                <Region styleClass="ticket-tear"/>
             </VBox>
 
-            <!-- Artículos del pedido: se generan en tiempo de ejecución (ver MenuPedidoController) -->
-            <VBox fx:id="listaArticulos" styleClass="gap-12 pad-y-16"/>
-
-            <Region VBox.vgrow="ALWAYS"/>
-
-            <!-- Totales + botón de enviar a cocina -->
-            <VBox styleClass="totals-box">
-                <HBox>
-                    <Label text="Subtotal" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="lblSubtotal" text="\$0.00" styleClass="text-body"/>
-                </HBox>
-                <HBox>
-                    <Label text="IVA (16%)" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="lblIva" text="\$0.00" styleClass="text-body"/>
-                </HBox>
-                <HBox>
-                    <Label text="Envío" styleClass="text-muted" HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="lblEnvio" text="Sin ubicar" styleClass="text-body"/>
-                </HBox>
-                <Separator/>
-                <HBox>
-                    <Label fx:id="lblTotalTexto" text="Total" styleClass="text-price-lg" HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="lblTotal" text="\$0.00" styleClass="text-price-lg"/>
-                </HBox>
-                <Label fx:id="lblErrorPedido" styleClass="form-error" wrapText="true" visible="false" managed="false"/>
-                <Button fx:id="btnMandarCocina" text="Mandar a Cocina" graphicTextGap="10" maxWidth="Infinity" styleClass="btn-accent-block" onAction="#onMandarCocina">
-                    <graphic><FontIcon iconLiteral="mdi2c-chef-hat" iconSize="18" /></graphic>
-                    <VBox.margin><Insets top="8"/></VBox.margin>
-                </Button>
-            </VBox>
+            <Label fx:id="lblErrorPedido" maxWidth="Infinity" styleClass="form-error" wrapText="true" visible="false" managed="false"/>
+            <Button fx:id="btnMandarCocina" text="Mandar a Cocina" graphicTextGap="10" maxWidth="Infinity" styleClass="btn-accent-block" onAction="#onMandarCocina">
+                <graphic><FontIcon iconLiteral="mdi2c-chef-hat" iconSize="20" /></graphic>
+            </Button>
         </VBox>
     </right>
 

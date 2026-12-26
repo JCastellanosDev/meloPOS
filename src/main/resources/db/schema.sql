@@ -34,6 +34,15 @@
 -- Este script DROPEA y recrea las tablas -- pensado para iterar el
 -- diseño en desarrollo, no para correr contra una base con datos
 -- reales que quieras conservar.
+--
+-- MODO OFFLINE (alcance recortado, confirmado en la conversación):
+-- ordenes, detalle_orden, detalle_orden_modificador y pagos pasan su
+-- id propio de INT AUTO_INCREMENT a VARCHAR(36) (UUID generado en
+-- Java -- ver el DAO de cada una). Es el único tramo que la terminal
+-- de venta necesita poder crear sin que MySQL esté disponible. El
+-- catálogo (sucursales/categorias/clientes/modificadores/usuarios/
+-- mesas/turnos/productos) NO cambia de tipo: nunca se crea offline,
+-- siempre llega ya sincronizado.
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS melo_pos
@@ -215,6 +224,9 @@ CREATE TABLE turnos (
 -- propio precio, disponibilidad e inventario, tal como pide CLAUDE.md.
 -- tasa_iva es por producto (no global) y cantidad_disponible/
 -- stock_minimo son el inventario real con alerta de stock bajo.
+-- tiempo_prep_segundos (KDS Predictivo): tiempo estimado de preparación
+-- de este platillo, en segundos -- KitchenDisplayController lo suma sobre
+-- las órdenes activas para decidir la alerta visual de 30 min acumulados.
 CREATE TABLE productos (
     id                    INT AUTO_INCREMENT PRIMARY KEY,
     sucursal_id           INT             NOT NULL,
@@ -227,6 +239,7 @@ CREATE TABLE productos (
     cantidad_disponible   INT             NOT NULL DEFAULT 0,
     stock_minimo          INT             NOT NULL DEFAULT 0,
     imagen_path           VARCHAR(500)    NULL,
+    tiempo_prep_segundos  INT UNSIGNED    NOT NULL DEFAULT 0,
     CONSTRAINT fk_productos_sucursal
         FOREIGN KEY (sucursal_id) REFERENCES sucursales (id)
         ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -254,8 +267,13 @@ CREATE TABLE producto_modificador (
 );
 
 
+-- MODO OFFLINE: id propio pasa a VARCHAR(36) (UUID generado en Java antes
+-- del INSERT, ver OrdenDAOImpl) -- una orden se crea localmente sin que
+-- MySQL le asigne el id. usuario_id/mesa_id/cliente_id/turno_id NO
+-- cambian: siguen siendo INT porque apuntan a catálogo que ya existe
+-- sincronizado (nunca se crea un usuario/mesa/cliente/turno offline).
 CREATE TABLE ordenes (
-    id               INT AUTO_INCREMENT PRIMARY KEY,
+    id               VARCHAR(36) PRIMARY KEY,
     tipo_orden       ENUM('COMEDOR', 'PARA_LLEVAR', 'PARA_RECOGER', 'DOMICILIO') NOT NULL,
     mesa_id          INT NULL,
     usuario_id       INT NOT NULL,
@@ -294,9 +312,12 @@ CREATE TABLE ordenes (
 -- producto al momento de vender, misma razón que en ordenes. No se
 -- guarda "subtotal_línea" porque cantidad * precio_unitario ya está en
 -- la misma fila -- eso sí sería duplicidad a evitar.
+--
+-- MODO OFFLINE: id propio y orden_id (FK a ordenes, ahora UUID) pasan a
+-- VARCHAR(36). producto_id NO cambia: productos sigue siendo INT.
 CREATE TABLE detalle_orden (
-    id               INT AUTO_INCREMENT PRIMARY KEY,
-    orden_id         INT             NOT NULL,
+    id               VARCHAR(36)     PRIMARY KEY,
+    orden_id         VARCHAR(36)     NOT NULL,
     producto_id      INT             NOT NULL,
     cantidad         INT             NOT NULL,
     precio_unitario  DECIMAL(10, 2)  NOT NULL,
@@ -312,8 +333,11 @@ CREATE TABLE detalle_orden (
 
 -- Modificadores elegidos para un artículo de una orden ya tomada.
 -- precio_extra también es snapshot, mismo razonamiento que arriba.
+--
+-- MODO OFFLINE: detalle_orden_id (FK a detalle_orden, ahora UUID) pasa a
+-- VARCHAR(36). modificador_id NO cambia: modificadores sigue siendo INT.
 CREATE TABLE detalle_orden_modificador (
-    detalle_orden_id  INT             NOT NULL,
+    detalle_orden_id  VARCHAR(36)     NOT NULL,
     modificador_id    INT             NOT NULL,
     precio_extra      DECIMAL(10, 2)  NOT NULL,
     PRIMARY KEY (detalle_orden_id, modificador_id),
@@ -327,9 +351,12 @@ CREATE TABLE detalle_orden_modificador (
 
 -- Una orden puede pagarse con varios métodos (división de cuenta):
 -- 1 orden : N pagos, en vez de una sola columna "metodo_pago" en ordenes.
+--
+-- MODO OFFLINE: id propio y orden_id (FK a ordenes, ahora UUID) pasan a
+-- VARCHAR(36).
 CREATE TABLE pagos (
-    id            INT AUTO_INCREMENT PRIMARY KEY,
-    orden_id      INT             NOT NULL,
+    id            VARCHAR(36)     PRIMARY KEY,
+    orden_id      VARCHAR(36)     NOT NULL,
     metodo_pago   ENUM('EFECTIVO', 'TARJETA', 'TRANSFERENCIA') NOT NULL,
     monto         DECIMAL(10, 2)  NOT NULL,
     fecha_pago    DATETIME        NOT NULL,
@@ -348,6 +375,9 @@ CREATE TABLE pagos (
 -- que la app arranca "iniciando sesión" automáticamente con este
 -- usuario (ver SesionActual.java) para poder crear órdenes reales.
 -- Cuando exista login por PIN de verdad, este bootstrap se quita.
+--
+-- Ninguno de estos INSERT toca ordenes/detalle_orden/pagos, así que los
+-- literales numéricos siguen funcionando sin cambios (ver Modo Offline arriba).
 -- ============================================================
 INSERT INTO sucursales (nombre, calle, numero, colonia, codigo_postal, ciudad, estado, pais, latitud, longitud, tarifa_base_envio, tarifa_por_km)
 VALUES ('Crepas de Oro', 'Av de las Águilas', '3046', 'Arboledas', '31110', 'Chihuahua', 'Chihuahua', 'México', 28.6580350, -106.1239400, 20.00, 8.00);
